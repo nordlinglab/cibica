@@ -74,7 +74,7 @@ def calls(monkeypatch, sweep_results, throughput, focal_stats, pairwise_rows):
     log: list[str] = []
     merged_throughput = {
         **throughput,
-        "end_to_end_fps": 333.3,
+        "stage_sum_fps": 333.3,
         "ms_preprocessing": 1.0,
         "ms_fitting": 2.0,
     }

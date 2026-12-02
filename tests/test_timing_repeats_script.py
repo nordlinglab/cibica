@@ -1,6 +1,6 @@
 # Copyright 2026 Esteban Román Catafau and Torbjörn E. M. Nordling
 # SPDX-License-Identifier: Apache-2.0
-"""The timing script derives latency and the end-to-end rate from its repeats."""
+"""The timing script derives latency and the stage-sum estimate from its repeats."""
 
 from __future__ import annotations
 
@@ -51,13 +51,14 @@ def _store(tmp_path, tag):
     pd.DataFrame(rows).to_csv(tmp_path / f"Table3_Latency_{tag}.csv", index=False)
 
 
-def test_summarise_prints_latency_percentiles_and_end_to_end(timing, tmp_path, capsys):
+def test_summarise_prints_latency_percentiles_and_stage_sum(timing, tmp_path, capsys):
     _store(tmp_path, timing.TAG)
     timing.main(output=tmp_path, summarise=True)
     out = capsys.readouterr().out
     assert "Per-frame latency" in out
     assert "p95_ms" in out and "p99_ms" in out
-    assert "Derived end-to-end rate" in out
+    assert "Stage-sum estimate" in out
+    assert "end-to-end" not in out.lower()
     # 1/1500 s + 1/2000 s = 1.1667 ms, i.e. about 857 fps.
     assert "method comparison: 857 fps" in out
     assert "500 triplets" in out

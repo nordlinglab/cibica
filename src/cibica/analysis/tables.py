@@ -33,6 +33,7 @@ from cibica.analysis.study_summaries import (
 from cibica.analysis.subjects import subject_ids
 from cibica.study_config import (
     METHODS,
+    STOCHASTIC,
     TABLE5_METHOD_LABELS,
     TABLE5_METHOD_ORDER,
 )
@@ -49,6 +50,52 @@ def save_raw_csvs(results, output_dir=".", tag=""):
         path = os.path.join(output_dir, f"Jaccard_{m}_{tag}.csv")
         df.to_csv(path)
         print(f"  Saved: {path}")
+
+
+def save_declined_cells(results, output_dir=".", tag=""):
+    """List the frame-configuration cells in which a method returned no circle.
+
+    The raw Jaccard tables hold only the mean over a cell's runs, in which a
+    run without a circle counts as zero; this table says which cells contain
+    such runs and how many. A stochastic method runs ``results["replicates"]``
+    times per cell, a deterministic one once.
+
+    Writes ``Declined_Cells_<tag>.csv`` with one row per method and cell that
+    has at least one declined run, ordered by method, frame and configuration.
+
+    Returns:
+        pandas.DataFrame: The rows written.
+    """
+    columns = [
+        "Method",
+        "Filename",
+        "Config",
+        "Runs",
+        "Runs_declined",
+        "Frac_declined",
+        "Jaccard_mean",
+    ]
+    rows = []
+    for m in sorted(METHODS):
+        runs = int(results["replicates"]) if m in STOCHASTIC else 1
+        declined = np.asarray(results[f"Declined_{m}"])
+        for i, j in zip(*np.nonzero(declined > 0), strict=True):
+            rows.append(
+                {
+                    "Method": m,
+                    "Filename": results["filenames"][i],
+                    "Config": results["config_names"][j],
+                    "Runs": runs,
+                    "Runs_declined": int(round(declined[i, j] * runs)),
+                    "Frac_declined": float(declined[i, j]),
+                    "Jaccard_mean": float(results[f"Jaccard_{m}"][i, j]),
+                }
+            )
+    table = pd.DataFrame(rows, columns=columns)
+    path = os.path.join(output_dir, f"Declined_Cells_{tag}.csv")
+    table.to_csv(path, index=False)
+    print(f"  Saved: {path}  ({len(table)} cells with a declined run)")
+    return table
 
 
 def save_summary_tables(results, output_dir=".", tag="", configs=None):
@@ -238,9 +285,10 @@ def save_subject_tables(results, output_dir=".", tag="", focal="CIBICA", configs
                 **{
                     key: round(value, 4) if isinstance(value, float) else value
                     for key, value in contrast.items()
-                    if key not in ("p_wilcoxon",)
+                    if key not in ("p_wilcoxon", "p_wilcoxon_method")
                 },
                 "p_wilcoxon": contrast["p_wilcoxon"],
+                "p_wilcoxon_method": contrast["p_wilcoxon_method"],
             }
         )
     pd.DataFrame(rows).set_index("Baseline").to_csv(
@@ -257,10 +305,10 @@ def save_throughput_table(
 
     The sweep times the estimator with one worker per performance core, which
     reads up to about 40% below the single-core rate, so its fitting time is not
-    combined with this measurement here. The reported end-to-end rate is
+    combined with this measurement here. The reported stage-sum estimate is
     derived by ``scripts/run_timing_repeats.py`` from the screened single-core
     repeats of both stages (see
-    :func:`cibica.analysis.timing_statistics.pooled_end_to_end`).
+    :func:`cibica.analysis.timing_statistics.pooled_stage_sum`).
     ``results``, ``focal`` and ``configs`` are accepted for call compatibility.
 
     Returns:
@@ -323,6 +371,7 @@ def save_cohort_table(results, cohort_path, output_dir=".", tag="", configs=None
 
 __all__ = [
     "save_cohort_table",
+    "save_declined_cells",
     "save_raw_csvs",
     "save_stats_csvs",
     "save_subject_tables",

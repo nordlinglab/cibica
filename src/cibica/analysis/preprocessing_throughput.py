@@ -4,12 +4,15 @@
 
 from __future__ import annotations
 
+import warnings
 
-def end_to_end_fps(ms_per_edge_image: float, fitting_fps: float) -> dict:
-    """Combine one preprocessing pass with the circle-fitting stage.
 
-    The two stages run in series, so their latencies add; this is the
-    arithmetic behind the manuscript's end-to-end rate.
+def stage_sum_fps(ms_per_edge_image: float, fitting_fps: float) -> dict:
+    """Stage-sum estimate of the rate of preprocessing and fitting in series.
+
+    The two stages are timed separately; running in series, their latencies
+    add, and the reciprocal of the sum estimates the rate of the two together.
+    It is derived from the stage timings, not measured on a complete pipeline.
 
     Args:
         ms_per_edge_image: Preprocessing latency for one configuration.
@@ -17,7 +20,7 @@ def end_to_end_fps(ms_per_edge_image: float, fitting_fps: float) -> dict:
 
     Returns:
         dict: ``ms_preprocessing``, ``ms_fitting``, ``ms_total`` and
-        ``end_to_end_fps``.
+        ``stage_sum_fps``.
 
     Raises:
         ValueError: If ``fitting_fps`` is not positive.
@@ -30,5 +33,21 @@ def end_to_end_fps(ms_per_edge_image: float, fitting_fps: float) -> dict:
         "ms_preprocessing": ms_per_edge_image,
         "ms_fitting": ms_fitting,
         "ms_total": ms_total,
-        "end_to_end_fps": 1_000.0 / ms_total,
+        "stage_sum_fps": 1_000.0 / ms_total,
     }
+
+
+def end_to_end_fps(ms_per_edge_image: float, fitting_fps: float) -> dict:
+    """Deprecated alias of :func:`stage_sum_fps`.
+
+    Returns the same dict with the rate also under its former key
+    ``end_to_end_fps``. The alias will be removed in the next major release.
+    """
+    warnings.warn(
+        "end_to_end_fps is renamed stage_sum_fps: the rate is a stage-sum "
+        "estimate, not measured end to end",
+        DeprecationWarning,
+        stacklevel=2,
+    )
+    out = stage_sum_fps(ms_per_edge_image, fitting_fps)
+    return {**out, "end_to_end_fps": out["stage_sum_fps"]}

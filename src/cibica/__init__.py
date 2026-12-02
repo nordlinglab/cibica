@@ -76,7 +76,7 @@ from cibica.preprocessing import (
     preprocess_median_filter,
 )
 
-__version__ = "3.0.0"
+__version__ = "3.1.0"
 __author__ = "Torbjörn E. M. Nordling"
 __email__ = "t@nordlinglab.org"
 

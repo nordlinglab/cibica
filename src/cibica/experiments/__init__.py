@@ -7,6 +7,7 @@ from cibica.experiments.ablation import (
     AblationTask,
     run_ablation_study,
 )
+from cibica.experiments.bin_width import run_bin_width, summarise_bin_width
 from cibica.experiments.constraint_ablation import (
     ConstraintAblationTask,
     run_constraint_ablation,
@@ -22,6 +23,7 @@ from cibica.experiments.qualitative import (
     score_cibica_vs_hough,
     score_cibica_vs_qi,
 )
+from cibica.experiments.select_timing import time_select_option
 from cibica.experiments.triplet_sweep import (
     TripletSweepResult,
     run_triplet_sweep,
@@ -33,6 +35,8 @@ from cibica.experiments.two_circle import (
     run_two_circle,
     summarise_two_circle,
 )
+from cibica.experiments.two_circle_cases import recut_cases
+from cibica.experiments.two_circle_timing import time_two_circle_regions
 
 __all__ = [
     "AblationTask",
@@ -47,12 +51,17 @@ __all__ = [
     "compute_edge_counts",
     "load_datasets",
     "run_frame_config_sweep",
+    "recut_cases",
     "run_ablation_study",
+    "run_bin_width",
     "run_constraint_ablation",
     "run_triplet_sweep",
     "run_two_circle",
     "preprocessing_throughput",
     "score_cibica_vs_hough",
     "score_cibica_vs_qi",
+    "summarise_bin_width",
     "summarise_two_circle",
+    "time_select_option",
+    "time_two_circle_regions",
 ]

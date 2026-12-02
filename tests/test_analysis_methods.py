@@ -17,6 +17,7 @@ from cibica.analysis import (
     end_to_end_fps,
     leave_one_subject_out,
     per_subject_statistics,
+    stage_sum_fps,
     subject_ids,
     wilcoxon_signed_rank,
 )
@@ -128,18 +129,23 @@ class TestWilcoxonSignedRank:
             wilcoxon_signed_rank([1.0, 2.0], [1.0])
 
 
-class TestEndToEndFps:
+class TestStageSumFps:
     def test_latencies_add_in_series(self):
-        out = end_to_end_fps(ms_per_edge_image=0.34, fitting_fps=340.0)
+        out = stage_sum_fps(ms_per_edge_image=0.34, fitting_fps=340.0)
         assert out["ms_fitting"] == pytest.approx(1000.0 / 340.0)
         assert out["ms_total"] == pytest.approx(0.34 + 1000.0 / 340.0)
-        assert out["end_to_end_fps"] == pytest.approx(1000.0 / out["ms_total"])
+        assert out["stage_sum_fps"] == pytest.approx(1000.0 / out["ms_total"])
         # Adding a preprocessing stage can only lower the achievable rate.
-        assert out["end_to_end_fps"] < 340.0
+        assert out["stage_sum_fps"] < 340.0
 
     def test_rejects_nonpositive_fitting_rate(self):
         with pytest.raises(ValueError, match="fitting_fps must be positive"):
-            end_to_end_fps(0.34, 0.0)
+            stage_sum_fps(0.34, 0.0)
+
+    def test_end_to_end_fps_is_a_deprecated_alias_with_the_former_key(self):
+        with pytest.warns(DeprecationWarning, match="stage_sum_fps"):
+            out = end_to_end_fps(0.34, 340.0)
+        assert out["end_to_end_fps"] == out["stage_sum_fps"]
 
 
 class TestQiDegeneracy:
@@ -342,3 +348,32 @@ class TestJointMode:
         x, y, r = np.array([1.0, 1.0, 4.0]), np.array([2.0, 2.0, 5.0]), np.ones(3)
         with pytest.warns(DeprecationWarning, match="joint_mode_3d"):
             assert median_3d(x, y, r, 50, 50) == joint_mode_3d(x, y, r)
+
+
+class TestWilcoxonMethod:
+    """The p-value records which method SciPy's ``method="auto"`` used."""
+
+    def test_distinct_differences_use_the_exact_distribution(self):
+        rng = np.random.default_rng(0)
+        base = rng.uniform(0.8, 0.9, 18)
+        focal = base + rng.permutation(np.arange(1, 19)) * 1e-3
+        out = wilcoxon_signed_rank(focal, base)
+        assert out["p_method"] == "exact"
+
+    def test_tied_differences_at_n_144_use_the_normal_approximation(self):
+        rng = np.random.default_rng(1)
+        base = rng.uniform(0.8, 0.9, 144)
+        focal = base + np.round(rng.normal(0.01, 0.02, 144), 2)
+        focal[0] = base[0] + 0.5  # keep the test defined
+        out = wilcoxon_signed_rank(focal, base)
+        assert out["p_method"] == "asymptotic"
+
+    def test_recorded_method_reproduces_the_p_value(self):
+        from scipy.stats import wilcoxon
+
+        rng = np.random.default_rng(2)
+        base = rng.uniform(0.8, 0.9, 40)
+        focal = base + np.round(rng.normal(0.01, 0.02, 40), 2)
+        out = wilcoxon_signed_rank(focal, base)
+        again = wilcoxon(focal, base, alternative="two-sided", method=out["p_method"])
+        assert again.pvalue == out["p_two_sided"]

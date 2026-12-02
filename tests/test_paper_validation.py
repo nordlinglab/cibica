@@ -281,7 +281,7 @@ def test_published_rcd_thresholds_decline_a_small_region():
     Three points pairwise more than 20 px apart on a circle of diameter 22
     would need angular gaps summing to more than 360 degrees, so every
     sample fails Step 3 and the search gives up after T_f failures. This is
-    why the study passes its own thresholds (R2.6 (iv) of the response).
+    why the study passes its own thresholds.
     """
     points = _study_region(r=11.0)
     center, radius = rcd(points, T_f=2000, T_min=4, rng=2)

@@ -261,8 +261,8 @@ def test_table7_ablation(ablation_rows):
     no_ref = rows["No refinement"]
     no_con = rows["No consensus"]
 
-    # Full CIBICA reproduces the reference-window Jaccard of the round-3
-    # study (~0.921 on GL70/GL72/GL74 with the boundary extractor; the
+    # Full CIBICA reproduces the reference-window Jaccard of the study
+    # (~0.921 on GL70/GL72/GL74 with the boundary extractor; the
     # Canny-era value on GL80-GL84 was ~0.898).
     assert 0.90 <= full["Mean"] <= 0.94
 

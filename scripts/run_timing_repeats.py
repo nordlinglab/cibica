@@ -16,13 +16,13 @@ Three repeat matrices are written, one row per repeat:
 - ``Table6_FPS`` -- CIBICA fits per second at each triplet budget, the fps
   columns of paper Table 6.
 - ``Stats_ThroughputRepeats`` -- preprocessing over all 2,592 edge-images,
-  which feeds the reported end-to-end rate rather than a numbered table.
+  which feeds the reported stage-sum estimate rather than a numbered table.
 
 The method stage also writes ``Table3_Latency``, the latency of every timed
 frame (one row per repeat, method and frame), from which the median, p95 and
 p99 per-frame latency are pooled over the repeats the rate screen keeps.
 
-The derived end-to-end rate adds the pooled preprocessing latency to CIBICA's
+The stage-sum estimate adds the pooled preprocessing latency to CIBICA's
 fitting latency in the method comparison, and to its latency at 500 triplets
 in the triplet-budget stage; both bases are printed.
 
@@ -278,27 +278,29 @@ def _print_latencies(method_rates, output_dir):
     print(pd.DataFrame(rows).to_string(index=False))
 
 
-def _print_end_to_end(pooled):
-    """Derived serial end-to-end rate from the single-core repeats."""
-    from cibica.analysis.timing_statistics import pooled_end_to_end
+def _print_stage_sum(pooled):
+    """Stage-sum estimate of the serial rate from the single-core repeats."""
+    from cibica.analysis.timing_statistics import pooled_stage_sum
 
     preprocessing = pooled.get("throughput", {}).get("edge_images_per_second")
     if preprocessing is None:
-        print("\nEnd-to-end rate: no preprocessing repeats; measure --stage throughput")
+        print(
+            "\nStage-sum estimate: no preprocessing repeats; measure --stage throughput"
+        )
         return
     bases = (
         ("method comparison", pooled.get("methods", {}).get("CIBICA")),
         ("500 triplets", pooled.get("triplets", {}).get(500)),
     )
-    print("\nDerived end-to-end rate (preprocessing + CIBICA, serial)")
+    print("\nStage-sum estimate (preprocessing + CIBICA, serial)")
     for label, fitting in bases:
         if fitting is None:
             continue
-        out = pooled_end_to_end(preprocessing, fitting)
+        out = pooled_stage_sum(preprocessing, fitting)
         print(
-            f"  {label:>17}: {out['end_to_end_fps']:.0f} fps from the means "
+            f"  {label:>17}: {out['stage_sum_fps']:.0f} fps from the means "
             f"({out['ms_preprocessing']:.3f} + {out['ms_fitting']:.3f} ms), "
-            f"{out['end_to_end_fps_fastest']:.0f} fps from the fastest repeats"
+            f"{out['stage_sum_fps_fastest']:.0f} fps from the fastest repeats"
         )
 
 
@@ -336,7 +338,7 @@ def main(repeats=13, seed=42, output=DEFAULT_OUTPUT, stages=("all",), summarise=
     for stage, (stem, _heading, _key_name, key_type) in STAGES.items():
         if stage not in pooled and _matrix_path(stem, output_dir).is_file():
             pooled[stage] = _read_matrix(stem, output_dir, key_type)
-    _print_end_to_end(pooled)
+    _print_stage_sum(pooled)
 
     if summarise:
         print("\nPooled from the stored repeat matrices; nothing was re-measured.")

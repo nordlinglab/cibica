@@ -193,11 +193,13 @@ Exit status is `0` for success, `1` when no circle is found, and `2` for invalid
 
 ## Reproducing the study
 
-Eight study scripts reproduce the article; `scripts/reproduce_article.py` runs all of them in order (below).
+Eleven study scripts reproduce the article; `scripts/reproduce_article.py` runs all of them in order (below).
+A twelfth, `run_select_timing.py`, times RHT and RCD under each `select` value for Section 4.1; it needs an idle machine for about 7 min and is not a step of `reproduce_article.py`, so that the total run time stays comparable between releases.
 `run_experiment.py` produces the method comparison, once with the default boundary edges and once with `--edges canny` for the sensitivity analysis;
 `run_per_configuration_stats.py` and `run_window_sensitivity.py` read the `Jaccard_*` tables those runs write;
-`run_two_circle.py` needs the public circle datasets, downloaded once (see [Two-circle datasets](#two-circle-datasets));
-`run_timing_repeats.py` measures every reported rate and must run on an otherwise idle machine.
+`run_bin_width.py` reruns CIBICA's consensus at other bin widths and checks the 1 px case against the boundary run's `Jaccard_CIBICA` table;
+`run_two_circle.py` needs the public circle datasets, downloaded once (see [Two-circle datasets](#two-circle-datasets)), and `plot_two_circle_cases.py` and `run_two_circle_timing.py` read its crop table;
+`run_timing_repeats.py` and `run_two_circle_timing.py` measure run times and must run on an otherwise idle machine.
 Figs. 1-6, 9 and 10 are photographs and diagrams, and Table 2 lists parameters, so no script produces them.
 
 ```bash
@@ -205,13 +207,17 @@ uv venv --python 3.12.11                                         # creates the e
 uv pip install -e . -r requirements.lock                         # cibica + exact pinned dependencies
 uv run python scripts/download_two_circle_data.py                # public two-circle datasets (once, ~230 MB)
 uv run python scripts/run_experiment.py --full --supplementary --replicates 100 --seed 42 -o results/reproduction/boundary  # Tables 3-7, Figs. 11-17 (~2 min)
+uv run python scripts/run_bin_width.py --sweep-dir results/reproduction/boundary/tables -o results/reproduction/boundary/tables  # bin-width check of the consensus (~4 min)
 uv run python scripts/run_experiment.py --full --replicates 100 --seed 42 --edges canny -o results/reproduction/canny      # Canny columns of Table A2, Canny ablation (~2 min)
 uv run python scripts/run_labeling_analysis.py --compare-passes -o results/reproduction/boundary  # Table 1, Figs. 7 & 8 (~1 s)
 uv run python scripts/run_per_configuration_stats.py --results results/reproduction/boundary/tables -o results/reproduction/boundary/stats18  # Table A1, Fig. A1 (~10 s)
 uv run python scripts/run_window_sensitivity.py --boundary results/reproduction/boundary/tables --canny results/reproduction/canny/tables -o results/reproduction/boundary/tables/Stats_WindowSensitivity.csv  # Table A2 (~8 s)
-uv run python scripts/run_two_circle.py -o results/reproduction/two_circle  # Table 8, Fig. 18 (~1 min)
+uv run python scripts/run_two_circle.py -o results/reproduction/two_circle  # Table 8, Fig. 19 (~1 min)
+uv run python scripts/plot_two_circle_cases.py --tables results/reproduction/two_circle/tables -o results/reproduction/two_circle/figures/TwoCircle_Cases.pdf  # Fig. 18, four second-circle regions (~5 s)
 uv run python scripts/run_constraint_ablation.py -o results/reproduction/boundary/tables/Stats_ConstraintAblation.csv  # radius-window check in Results, Performance across preprocessing scenarios (~3 s)
-uv run python scripts/run_timing_repeats.py -o results/reproduction/boundary/tables  # fps of Tables 3, 6 and A3, latency, end-to-end rate (~4 min, idle machine)
+uv run python scripts/run_two_circle_timing.py --tables results/reproduction/two_circle/tables -o results/reproduction/two_circle/tables  # run time per region in Section 4.5 (idle machine)
+uv run python scripts/run_timing_repeats.py -o results/reproduction/boundary/tables  # fps of Tables 3, 6 and A3, latency, stage-sum estimate (~4 min, idle machine)
+uv run python scripts/run_select_timing.py -o results/reproduction/boundary/tables  # select timing of RHT and RCD in Section 4.1 (~7 min, idle machine; not run by reproduce_article.py)
 ```
 
 One command runs every step above in dependency order, with the same output directories under `results/reproduction/`:
@@ -222,7 +228,7 @@ uv run python scripts/reproduce_article.py                       # everything (~
 
 It writes each step's console output to `results/reproduction/logs/<step>.log` and its wall-clock time to `results/reproduction/Reproduction_Timings_<computer>.csv`;
 `--only STEP ...` reruns selected steps and `--keep-going` continues past a failed one.
-The approximate times above are from one such run on an Apple MacBook Pro (M4 Max), with one worker process per performance core (12) and the timing step on a single core:
+The approximate times above are from one such run of cibica 3.0.0 on an Apple MacBook Pro (M4 Max), with one worker process per performance core (12) and the timing step on a single core; the three steps added in 3.1.0, `bin_width`, `two_circle_cases` and `two_circle_timing`, are not in it:
 
 | Step | What it produces | Wall-clock time |
 |------|------------------|-----------------|
@@ -250,6 +256,10 @@ The study-script flags and defaults are:
 | `run_labeling_analysis.py` | `--labelling {A,B}` (`B`), `--compare-passes`, `-o/--output DIR` (`results`). |
 | `run_constraint_ablation.py` | `--frames N` (all 144), `--replicates N` (`3`), `--seed N` (`42`), `--edges {boundary,canny}` (`boundary`; selects the reference window, GL70-GL74 or GL80-GL84), `--report-constraints`, `-j/--jobs N` (`0`), `-o/--output FILE` (`results/tables/Stats_ConstraintAblation_<computer>_<seed>.csv`). |
 | `run_timing_repeats.py` | `--repeats N` (`13`), `--seed N` (`42`), `--stage {all,throughput,methods,triplets}` (repeatable; all by default), `--summarise`, `-o/--output DIR` (`results/tables`). |
+| `run_bin_width.py` | `--data DIR` (`data`), `--widths W ...` (`0.5 1 2`; 1 is always added), `--replicates N` (`100`), `--seed N` (`42`), `--max-frames N` (all), `--sweep-table FILE` or `--sweep-dir DIR` (no check), `-o/--output DIR` (`results/tables`). |
+| `plot_two_circle_cases.py` | `--crops-csv FILE` or `--tables DIR` (required), `--data DIR` (`data/external`), `--cases DATASET:IMAGE:TARGET_ID:RADIUS ...` (the article's four) or `--gallery`, `-o/--output FILE` (`results/figures/TwoCircle_Cases.pdf`). |
+| `run_two_circle_timing.py` | `--crops-csv FILE` or `--tables DIR` (required), `--data DIR` (`data/external`), `--sample N` (`2000` per class), `--n-triplets N` (`500`), `--seed N` (`42`), `--warmup N` (`20`), `-o/--output DIR` (`results/tables`). |
+| `run_select_timing.py` | `--data DIR` (`data`), `--passes N` (`3`), `-o/--output DIR` (`results/tables`). |
 
 Positive-count, nonnegative-seed, and nonnegative-worker constraints are checked before a study starts.
 The constraint-ablation output filename must end in `.csv`.
@@ -404,9 +414,9 @@ quoted only to the precision the observed spread supports.
 Three repeat matrices are written to `results/tables/`, one row per repeat:
 `Table3_FPS_*` and `Table6_FPS_*` hold the fps columns of paper Tables 3 and
 6, and `Stats_ThroughputRepeats_*` holds the preprocessing rate, which feeds
-the reported end-to-end figure rather than a numbered table.
+the reported stage-sum estimate rather than a numbered table.
 The method stage also writes `Table3_Latency_*`, the latency of every timed frame, from which the median, p95 and p99 per-frame latency of each method are pooled over the kept repeats.
-The end-to-end rate is derived from these single-core repeats, by adding the pooled preprocessing latency to CIBICA's fitting latency, and printed with the summary;
+The stage-sum estimate is derived from these single-core repeats, by adding the pooled preprocessing latency to CIBICA's fitting latency, and printed with the summary; it is not measured on a complete pipeline;
 the `Stats_Throughput_*` table of `run_experiment.py` holds only its own preprocessing measurement, because the sweep's fitting time is measured with one worker per core.
 
 

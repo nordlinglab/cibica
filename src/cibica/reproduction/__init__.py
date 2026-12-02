@@ -46,6 +46,7 @@ import pandas as pd
 from cibica.analysis.study_summaries import compute_focal_stats, pairwise_comparisons
 from cibica.analysis.tables import (
     save_cohort_table,
+    save_declined_cells,
     save_edge_counts_table,
     save_raw_csvs,
     save_stats_csvs,
@@ -183,6 +184,7 @@ def main(
 
     print("\nSaving tables...")
     save_raw_csvs(results, output_dir=tables, tag=tag)
+    save_declined_cells(results, output_dir=tables, tag=tag)
     window = reference_window(edges)
     save_summary_tables(results, output_dir=tables, tag=tag, configs=window)
 

@@ -4,8 +4,9 @@
 CIBICA: circle fitting using triplet combinations with a joint-mode consensus
 
 Circles are fitted through sampled triplets of edge points, the most frequent
-whole-pixel ``(r, x, y)`` triple is taken as the consensus, and the consensus is
-refined by least squares on its inlier edge points (:func:`joint_mode_3d`).
+``(r, x, y)`` bin (whole-pixel rounding by default) is taken as the consensus,
+and the consensus is refined by least squares on its inlier edge points
+(:func:`joint_mode_3d`, :func:`modal_bin`).
 :func:`median_3d` is a deprecated alias kept for existing callers.
 """
 
@@ -171,27 +172,76 @@ def vectorized_XYR(
     return cx, cy, radius
 
 
-def joint_mode_3d(x, y, r):
+#: Width in px of the consensus bins: whole-pixel rounding.
+BIN_WIDTH = 1.0
+
+#: Half-width in px of the band around the consensus circle whose edge points
+#: enter the least-squares refinement.
+INLIER_BAND = 1.5
+
+
+def modal_bin(x, y, r, bin_width=BIN_WIDTH):
+    """
+    Most populated ``(r, x, y)`` bin, with its vote count and the number of ties.
+
+    Each hypothesis is assigned to the bin whose centre, a multiple of
+    ``bin_width`` in each parameter, is nearest. ``bin_width = 1`` is the
+    whole-pixel rounding of :func:`joint_mode_3d`.
+    Ties resolve to the lexicographically smallest ``(r, x, y)`` bin.
+
+    Parameters
+    ----------
+    x, y, r : numpy.ndarray
+        Arrays of circle parameters
+    bin_width : float, optional
+        Bin width in px (default: 1).
+
+    Returns
+    -------
+    mode : tuple of float
+        Bin centre ``(x, y, r)``.
+    votes : int
+        Hypotheses in the modal bin.
+    n_tied : int
+        Bins holding as many hypotheses as the modal bin, itself included.
+
+    Raises
+    ------
+    ValueError
+        If ``bin_width`` is not positive.
+    """
+    if not bin_width > 0:
+        raise ValueError(f"bin_width must be positive, got {bin_width}")
+    cells = np.round(np.c_[r, x, y] / bin_width, 0) * bin_width
+    rows, counts = np.unique(cells, axis=0, return_counts=True)
+    best = int(np.argmax(counts))
+    r_out, x_out, y_out = rows[best]
+    n_tied = int(np.sum(counts == counts[best]))
+    return (float(x_out), float(y_out), float(r_out)), int(counts[best]), n_tied
+
+
+def joint_mode_3d(x, y, r, bin_width=BIN_WIDTH):
     """
     Joint mode of the circle parameters (x, y, r).
 
-    Takes the most frequent rounded ``(r, x, y)`` triple.
+    Takes the most frequent binned ``(r, x, y)`` triple; with the default
+    ``bin_width = 1`` this is the most frequent rounded triple.
     Ties resolve to the lexicographically smallest triple.
 
     Parameters
     ----------
     x, y, r : numpy.ndarray
         Arrays of circle parameters
+    bin_width : float, optional
+        Bin width in px (default: 1); see :func:`modal_bin`.
 
     Returns
     -------
     x_out, y_out, r_out : float
-        Parameters of the most frequent rounded circle
+        Parameters of the most frequent binned circle
     """
-    X = np.round(np.c_[r, x, y], 0)
-    rows, counts = np.unique(X, axis=0, return_counts=True)
-    r_out, x_out, y_out = rows[np.argmax(counts)]
-    return float(x_out), float(y_out), float(r_out)
+    mode, _votes, _n_tied = modal_bin(x, y, r, bin_width)
+    return mode
 
 
 def median_3d(x, y, r, xmax=100, ymax=100):
@@ -238,6 +288,37 @@ def LS_circle(x, y):
     return xc, yc, r, residu
 
 
+def refine_circle(coord, mode, inlier_band=INLIER_BAND):
+    """
+    Least-squares refinement of a consensus circle on its inlier edge points.
+
+    Parameters
+    ----------
+    coord : numpy.ndarray
+        Edge point coordinates, shape (N, 2) as [[row,col], ...]
+    mode : tuple of float
+        Consensus circle ``(row, col, r)``, as :func:`joint_mode_3d` returns it.
+    inlier_band : float, optional
+        Edge points whose distance to the consensus circle is below this many
+        px are fitted (default: 1.5).
+
+    Returns
+    -------
+    x, y, r : float
+        Refined circle in image convention (column, row, radius), rounded to
+        three decimals; the consensus circle itself when fewer than three
+        edge points lie in the band.
+    """
+    near = np.where(np.abs(cdist([(mode[0], mode[1])], coord) - mode[2]) < inlier_band)
+    circle_points = coord[near[1]]
+    if len(circle_points) >= 3:
+        xl, yl, rl, _res = np.round(
+            LS_circle(circle_points[:, 0], circle_points[:, 1]), 3
+        )
+        return yl, xl, rl  # Return as x, y, r
+    return mode[1], mode[0], mode[2]  # Return as x, y, r
+
+
 def CIBICA(
     coord,
     n_triplets=500,
@@ -249,6 +330,8 @@ def CIBICA(
     minval=-np.inf,
     margin=np.inf,
     rng=None,
+    bin_width=BIN_WIDTH,
+    inlier_band=INLIER_BAND,
 ):
     """
     Circle detection using CIBICA method.
@@ -257,8 +340,10 @@ def CIBICA(
     1. Sample random triplets of edge points
     2. Fit circles through each triplet and discard those outside the radius
        bounds
-    3. Take the most frequent whole-pixel (r, x, y) triple as the consensus
-    4. Optionally refine by least squares on the edge points within 1.5 px
+    3. Take the most frequent (r, x, y) bin as the consensus; the default
+       1 px bins are whole-pixel rounding
+    4. Optionally refine by least squares on the edge points within
+       ``inlier_band`` px of the consensus circle (default: 1.5 px)
 
     Parameters
     ----------
@@ -283,6 +368,12 @@ def CIBICA(
         Source of randomness for triplet sampling. Pass an explicit generator
         when calling from worker processes so results do not depend on
         scheduling order; ``None`` derives one from the global NumPy stream.
+    bin_width : float, optional
+        Width in px of the consensus bins in r, x and y (default: 1, the
+        whole-pixel rounding of the study); see :func:`modal_bin`.
+    inlier_band : float, optional
+        Edge points whose distance to the consensus circle is below this many
+        px enter the least-squares refinement (default: 1.5).
 
     Returns
     -------
@@ -295,6 +386,8 @@ def CIBICA(
     >>> _, _, edgels = preprocess_green_level(image, green_level=72)
     >>> x, y, r = CIBICA(edgels, n_triplets=10000)
     """
+    if not inlier_band > 0:
+        raise ValueError(f"inlier_band must be positive, got {inlier_band}")
     if len(coord) < 3:
         return NO_CIRCLE
 
@@ -312,21 +405,9 @@ def CIBICA(
     )
 
     # Joint-mode consensus
-    XYR = joint_mode_3d(cx, cy, radius)
+    XYR = joint_mode_3d(cx, cy, radius, bin_width=bin_width)
 
     if not refinement:
         return XYR[1], XYR[0], XYR[2]  # Return as x, y, r
 
-    # Least squares refinement
-    coord2 = [(XYR[0], XYR[1])]
-    cdist(coord2, coord)
-    near = np.where(np.abs(cdist(coord2, coord) - XYR[2]) < 1.5)
-    circle_points = coord[near[1]]
-
-    if len(circle_points) >= 3:
-        xl, yl, rl, res = np.round(
-            LS_circle(circle_points[:, 0], circle_points[:, 1]), 3
-        )
-        return yl, xl, rl  # Return as x, y, r
-    else:
-        return XYR[1], XYR[0], XYR[2]  # Return as x, y, r
+    return refine_circle(coord, XYR, inlier_band)

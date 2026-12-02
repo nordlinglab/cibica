@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: Apache-2.0
 """The gradient-free edge extractor: the morphological internal boundary.
 
-Pins what the CIBICA article claims of it (R2.5 of the round-3 response): a
+Pins what the CIBICA article claims of it: a
 one-pixel inner ring, the same set as scikit-image's ``find_boundaries`` in
 ``inner`` mode with connectivity 1, no spurious edge along the region-of-
 interest frame, and a Canny path that stays selectable for the sensitivity
@@ -142,7 +142,6 @@ def test_boundary_shrinks_the_fitted_circle_by_a_fraction_of_a_pixel(radius):
     """Canny keeps a mixture of pixels just inside and just outside the step;
     the internal boundary keeps only the inner ring, so a least-squares fit
     moves by a few tenths of a pixel in radius and about a tenth in centre.
-    The response letter quotes these shifts.
     """
     mask = _disk(radius)
     canny_fit = _kasa_fit(frames_to_edgepoints(extract_edges(mask, "canny") / 255))

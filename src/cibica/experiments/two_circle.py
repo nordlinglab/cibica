@@ -1270,6 +1270,7 @@ def paired_contrast(
         "CI_hi": math.nan,
         "W_stat": math.nan,
         "p_value": math.nan,
+        "p_method": "",
         "r_rb": math.nan,
         "n_better": int(np.sum(full > other)),
         "n_worse": int(np.sum(full < other)),
@@ -1289,6 +1290,7 @@ def paired_contrast(
         CI_hi=upper,
         W_stat=float(test["w_plus"]),
         p_value=float(test["p_two_sided"]),
+        p_method=test["p_method"],
         r_rb=float(test["rank_biserial"]),
         Stars=significance_stars(float(test["p_two_sided"])),
     )

@@ -107,6 +107,7 @@ def subject_level_contrast(
         "boot_CI_hi": float(np.percentile(boot, 97.5)),
         "W_plus": test["w_plus"],
         "p_wilcoxon": test["p_two_sided"],
+        "p_wilcoxon_method": test["p_method"],
         "r_rb": test["rank_biserial"],
         "n_better": test["n_better"],
         "n_worse": test["n_worse"],

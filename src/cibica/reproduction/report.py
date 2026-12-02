@@ -21,7 +21,7 @@ _RULE = "=" * 70
 def print_header(replicates: int, seed: int | None) -> None:
     """Announce the run's configuration."""
     print(_RULE)
-    print("CIBICA vs Baselines — Circle Detection (2026 revision)")
+    print("CIBICA vs Baselines — Circle Detection")
     print(f"Methods: {', '.join(METHODS)}")
     print(
         f"Replicates per frame: {replicates}"
@@ -162,7 +162,7 @@ def print_robustness_and_timing(
         f"{throughput['ms_per_edge_image']:.2f} ms each)"
     )
     print(
-        "  end-to-end rate: run_timing_repeats.py derives it from the "
+        "  stage-sum estimate: run_timing_repeats.py derives it from the "
         "single-core repeats of both stages"
     )
     print("  (measured serially on idle hardware, before the sweeps ran)")
@@ -194,17 +194,24 @@ def print_paper_mapping(figures, tables) -> None:
     print("  Stats_SubjectMeans  -> per-participant mean, one row per subject")
     print("  Stats_LeaveOneSubj* -> leave-one-subject-out improvement interval")
     print("  Stats_SubjectLevel  -> tests over participant means, cluster bootstrap")
-    print("  Stats_Throughput    -> preprocessing timing (end-to-end: timing repeats)")
+    print("  Stats_Throughput    -> preprocessing timing (stage sum: timing repeats)")
+    print("  Declined_Cells      -> cells in which a method returned no circle")
     print("  FigS1-FigS6         -> supplementary diagnostics (--supplementary only)")
     print("  Run with --edges canny for the Canny columns of Table A2.")
     print("\nWritten by the other study scripts:")
     print("  Table 1, Figs. 7 & 8      run_labeling_analysis.py --compare-passes")
-    print("  Table 8, Fig. 18          run_two_circle.py (Fig18_TwoCircle_LockOnVsQ)")
+    print("  Table 8, Fig. 19          run_two_circle.py (Fig18_TwoCircle_LockOnVsQ)")
     print("  Table A1, Fig. A1         run_per_configuration_stats.py")
     print("  Table A2                  run_window_sensitivity.py (needs both runs)")
     print("  Radius-window check       run_constraint_ablation.py")
+    print("  Bin-width check           run_bin_width.py")
+    print("  Fig. 18                   plot_two_circle_cases.py")
+    print("  Run time per region,      run_two_circle_timing.py")
+    print("    Section 4.5")
+    print("  select timing,            run_select_timing.py (idle machine; not a")
+    print("    Section 4.1             step of reproduce_article.py)")
     print("  fps of Tables 3 and 6,    run_timing_repeats.py --repeats 13")
-    print("  Table A3, Table3_Latency, end-to-end rate")
+    print("  Table A3, Table3_Latency, stage-sum estimate")
     print("\n" + _RULE)
     print("FPS note: this run does NOT produce the paper's speed figures")
     print(_RULE)
@@ -232,11 +239,16 @@ def print_paper_mapping(figures, tables) -> None:
     print("  uv run python scripts/reproduce_article.py")
     sweep = "uv run python scripts/run_experiment.py --full"
     print(f"  {sweep} --supplementary --replicates 100 --seed 42")
+    print("  uv run python scripts/run_bin_width.py")
     print(f"  {sweep} --replicates 100 --seed 42 --edges canny")
     print("  uv run python scripts/run_labeling_analysis.py --compare-passes")
     print("  uv run python scripts/run_per_configuration_stats.py")
     print("  uv run python scripts/run_window_sensitivity.py")
     print("  uv run python scripts/run_two_circle.py")
+    print("  uv run python scripts/plot_two_circle_cases.py")
     print("  uv run python scripts/run_constraint_ablation.py")
+    print("  uv run python scripts/run_two_circle_timing.py")
     print("  uv run python scripts/run_timing_repeats.py --repeats 13")
+    print("The select timing of Section 4.1 is run separately, on an idle machine:")
+    print("  uv run python scripts/run_select_timing.py")
     print(_RULE)

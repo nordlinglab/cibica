@@ -1,6 +1,6 @@
 # Copyright 2026 Esteban Román Catafau and Torbjörn E. M. Nordling
 # SPDX-License-Identifier: Apache-2.0
-"""Tests for the per-configuration statistical battery (round-3 R2.4).
+"""Tests for the per-configuration statistical battery.
 
 Each method is checked against an independent reference rather than against
 its own output: Holm against a hand-computed example and an explicit step-down

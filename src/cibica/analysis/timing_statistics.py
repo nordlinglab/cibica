@@ -33,6 +33,7 @@ __all__ = [
     "modified_z_scores",
     "pooled_end_to_end",
     "pooled_latency",
+    "pooled_stage_sum",
     "summarise_repeats",
 ]
 
@@ -146,23 +147,24 @@ def pooled_latency(latencies_by_repeat, rates) -> dict:
     return {**latency_percentiles(pooled), "n_excluded": int((~keep).sum())}
 
 
-def pooled_end_to_end(preprocessing_rates, fitting_rates) -> dict:
-    """Derived serial end-to-end rate from two sets of single-core repeats.
+def pooled_stage_sum(preprocessing_rates, fitting_rates) -> dict:
+    """Stage-sum estimate of the serial rate from two sets of single-core repeats.
 
     Each stage is screened with :func:`flag_slow_outliers` and pooled; the two
-    stages run in series, so their mean latencies add. The rate from the
-    fastest repeat of each stage is returned alongside.
+    stages run in series, so their mean latencies add
+    (:func:`cibica.analysis.preprocessing_throughput.stage_sum_fps`). The
+    estimate from the fastest repeat of each stage is returned alongside.
 
     Args:
         preprocessing_rates: Edge-images per second, one per repeat.
         fitting_rates: Circle fits per second, one per repeat.
 
     Returns:
-        dict: ``end_to_end_fps`` (from the kept means),
-        ``end_to_end_fps_fastest``, the stage means and the number of
+        dict: ``stage_sum_fps`` (from the kept means),
+        ``stage_sum_fps_fastest``, the stage means and the number of
         repeats discarded from each stage.
     """
-    from cibica.analysis.preprocessing_throughput import end_to_end_fps
+    from cibica.analysis.preprocessing_throughput import stage_sum_fps
 
     pre = np.asarray(preprocessing_rates, dtype=float)
     fit = np.asarray(fitting_rates, dtype=float)
@@ -170,17 +172,40 @@ def pooled_end_to_end(preprocessing_rates, fitting_rates) -> dict:
     fit_keep = ~flag_slow_outliers(fit)
     pre_mean = float(pre[pre_keep].mean())
     fit_mean = float(fit[fit_keep].mean())
-    mean = end_to_end_fps(1_000.0 / pre_mean, fit_mean)
-    fastest = end_to_end_fps(1_000.0 / float(pre.max()), float(fit.max()))
+    mean = stage_sum_fps(1_000.0 / pre_mean, fit_mean)
+    fastest = stage_sum_fps(1_000.0 / float(pre.max()), float(fit.max()))
     return {
         "preprocessing_mean": pre_mean,
         "fitting_mean": fit_mean,
         "ms_preprocessing": mean["ms_preprocessing"],
         "ms_fitting": mean["ms_fitting"],
-        "end_to_end_fps": mean["end_to_end_fps"],
-        "end_to_end_fps_fastest": fastest["end_to_end_fps"],
+        "stage_sum_fps": mean["stage_sum_fps"],
+        "stage_sum_fps_fastest": fastest["stage_sum_fps"],
         "n_excluded_preprocessing": int((~pre_keep).sum()),
         "n_excluded_fitting": int((~fit_keep).sum()),
+    }
+
+
+def pooled_end_to_end(preprocessing_rates, fitting_rates) -> dict:
+    """Deprecated alias of :func:`pooled_stage_sum`.
+
+    Returns the same dict with the estimates also under their former keys
+    ``end_to_end_fps`` and ``end_to_end_fps_fastest``. The alias will be
+    removed in the next major release.
+    """
+    import warnings
+
+    warnings.warn(
+        "pooled_end_to_end is renamed pooled_stage_sum: the rate is a stage-sum "
+        "estimate, not measured end to end",
+        DeprecationWarning,
+        stacklevel=2,
+    )
+    out = pooled_stage_sum(preprocessing_rates, fitting_rates)
+    return {
+        **out,
+        "end_to_end_fps": out["stage_sum_fps"],
+        "end_to_end_fps_fastest": out["stage_sum_fps_fastest"],
     }
 
 

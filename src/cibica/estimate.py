@@ -36,6 +36,11 @@ from cibica.estimators import (
     sample_triplets,
     vectorized_XYR,
 )
+
+# Re-exported for the study drivers, which reach the estimators only through
+# this module: the consensus and refinement steps of CIBICA.
+from cibica.estimators import modal_bin as modal_bin
+from cibica.estimators import refine_circle as refine_circle
 from cibica.io import load_input
 from cibica.preprocessing import image_to_edge_points
 from cibica.study_config import RCD_STUDY_PARAMS, RHT_STUDY_PARAMS
@@ -195,6 +200,81 @@ def _estimate_one(
         return _normalize_rowcol(*qi_2024(edgels, **kwargs))
 
     raise AssertionError("unreachable")  # pragma: no cover
+
+
+def cibica_hypotheses(
+    coordinates: np.ndarray,
+    *,
+    n_triplets: int = 500,
+    xmax: int = 50,
+    ymax: int = 50,
+    rmin: float = 4,
+    rmax: float = 30,
+    rng: np.random.Generator | int | None = None,
+) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+    """Triplet circles of one CIBICA run, before the consensus.
+
+    Samples and filters exactly as :func:`cibica.CIBICA` does, so for the same
+    generator state :func:`cibica.estimators.modal_bin` followed by
+    :func:`cibica.estimators.refine_circle` on the result, both with their
+    defaults, gives ``CIBICA(...)``.
+
+    Args:
+        coordinates: Edge points ``[[row, col], ...]``, at least three.
+        n_triplets: Triplets to sample.
+        xmax: Image width passed to the hypothesis filter.
+        ymax: Image height passed to the hypothesis filter.
+        rmin: Minimum accepted radius.
+        rmax: Maximum accepted radius.
+        rng: Generator, seed or None.
+
+    Returns:
+        Centre rows, centre columns and radii of the surviving hypotheses.
+    """
+    triplets = sample_triplets(len(coordinates), n_triplets, rng)
+    return vectorized_XYR(
+        coordinates[triplets[:, 0]],
+        coordinates[triplets[:, 1]],
+        coordinates[triplets[:, 2]],
+        xmax,
+        ymax,
+        rmin=rmin,
+        rmax=rmax,
+    )
+
+
+def detect_with_select(
+    edge_points: np.ndarray,
+    method: str,
+    *,
+    select: str = "first",
+    rng: np.random.Generator | int | None = None,
+    **kwargs: Any,
+) -> Any:
+    """Run RHT or RCD with any ``select`` value and return its raw output.
+
+    Unlike :func:`estimate`, this accepts ``select="all"`` and returns what
+    :func:`cibica.rht` or :func:`cibica.rcd` returns, unnormalized; it serves
+    the timing of the ``select`` option. The study thresholds apply unless
+    overridden by a keyword.
+
+    Args:
+        edge_points: Edge points ``[[row, col], ...]``.
+        method: ``"rht"`` or ``"rcd"``.
+        select: ``"first"``, ``"strongest"`` or ``"all"``.
+        rng: Generator, seed or None.
+        **kwargs: Further keywords of the estimator.
+
+    Raises:
+        ValueError: For a method other than ``"rht"`` and ``"rcd"``.
+    """
+    if method == "rht":
+        fn, params = rht, RHT_STUDY_PARAMS
+    elif method == "rcd":
+        fn, params = rcd, RCD_STUDY_PARAMS
+    else:
+        raise ValueError(f"select applies to rht and rcd, not {method!r}")
+    return fn(edge_points, rng=rng, select=select, **{**params, **kwargs})
 
 
 def _estimate_cibica_no_consensus(

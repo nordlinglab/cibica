@@ -30,12 +30,45 @@ def test_every_study_script_is_a_step_and_timing_runs_last(tmp_path):
         "run_window_sensitivity.py",
         "run_two_circle.py",
         "run_constraint_ablation.py",
+        "run_bin_width.py",
+        "plot_two_circle_cases.py",
+        "run_two_circle_timing.py",
         "run_timing_repeats.py",
     ):
         assert script in scripts, script
     assert scripts[-1] == "run_timing_repeats.py"
     for script in scripts:
         assert (ROOT / "scripts" / script).is_file(), script
+
+
+def test_select_timing_is_not_a_step(tmp_path):
+    """Its 7 min would change the total run time the article reports."""
+    scripts = [s for _n, _d, s, _a in _driver().steps(tmp_path, 100, 42, 0)]
+    assert "run_select_timing.py" not in scripts
+    assert (ROOT / "scripts" / "run_select_timing.py").is_file()
+
+
+def test_steps_run_after_the_steps_they_read(tmp_path):
+    names = [n for n, _d, _s, _a in _driver().steps(tmp_path, 100, 42, 0)]
+    assert names.index("bin_width") > names.index("experiment_boundary")
+    assert names.index("two_circle_cases") > names.index("two_circle")
+    # The per-region timing needs an idle machine, like the timing repeats.
+    assert names.index("two_circle_timing") > names.index("constraint_ablation")
+
+
+def test_bin_width_checks_the_newest_boundary_sweep(tmp_path):
+    driver = _driver()
+    for edges in ("boundary", "canny"):
+        _write_run(tmp_path / edges / "tables", "20261029", 2_000_000_000)
+    steps = {
+        name: driver.resolve(arguments)
+        for name, _d, _s, arguments in driver.steps(tmp_path, 100, 42, 0)
+    }
+    bin_width = steps["bin_width"]
+    assert bin_width[bin_width.index("--sweep-table") + 1] == str(
+        tmp_path / "boundary" / "tables" / "Jaccard_CIBICA_20261029.csv"
+    )
+    assert bin_width[bin_width.index("--replicates") + 1] == "100"
 
 
 def test_both_sweeps_run_the_repeated_artefacts(tmp_path):

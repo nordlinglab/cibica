@@ -201,20 +201,32 @@ def test_latency_percentiles_reject_an_empty_sample():
         latency_percentiles([])
 
 
-def test_end_to_end_rate_comes_from_the_screened_single_core_repeats():
-    """The derived rate adds the stage latencies of the pooled repeats."""
-    from cibica.analysis.timing_statistics import pooled_end_to_end
+def test_stage_sum_comes_from_the_screened_single_core_repeats():
+    """The estimate adds the stage latencies of the pooled repeats."""
+    from cibica.analysis.timing_statistics import pooled_stage_sum
 
     preprocessing = [*TIGHT, CONTENDED]  # edge-images per second
     fitting = [2000.0, 2010.0, 1990.0, 2005.0, 1995.0]
-    out = pooled_end_to_end(preprocessing, fitting)
+    out = pooled_stage_sum(preprocessing, fitting)
     kept = np.asarray(TIGHT)
     expected = 1000.0 / (1000.0 / kept.mean() + 1000.0 / np.mean(fitting))
-    assert out["end_to_end_fps"] == pytest.approx(expected)
+    assert out["stage_sum_fps"] == pytest.approx(expected)
     fastest = 1000.0 / (1000.0 / max(TIGHT) + 1000.0 / max(fitting))
-    assert out["end_to_end_fps_fastest"] == pytest.approx(fastest)
+    assert out["stage_sum_fps_fastest"] == pytest.approx(fastest)
     assert out["n_excluded_preprocessing"] == 1
     assert out["n_excluded_fitting"] == 0
+
+
+def test_pooled_end_to_end_is_a_deprecated_alias_with_the_former_keys():
+    from cibica.analysis.timing_statistics import pooled_end_to_end, pooled_stage_sum
+
+    preprocessing = [*TIGHT, CONTENDED]
+    fitting = [2000.0, 2010.0, 1990.0, 2005.0, 1995.0]
+    with pytest.warns(DeprecationWarning, match="pooled_stage_sum"):
+        old = pooled_end_to_end(preprocessing, fitting)
+    new = pooled_stage_sum(preprocessing, fitting)
+    assert old["end_to_end_fps"] == new["stage_sum_fps"]
+    assert old["end_to_end_fps_fastest"] == new["stage_sum_fps_fastest"]
 
 
 def test_pooled_latency_drops_the_frames_of_a_contended_repeat():

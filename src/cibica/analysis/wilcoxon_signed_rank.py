@@ -26,7 +26,46 @@ References:
 
 from __future__ import annotations
 
+import warnings
+
 import numpy as np
+
+
+def scipy_wilcoxon_method(x, y, alternative: str, p_auto: float) -> str:
+    """Name the method SciPy's ``wilcoxon(method="auto")`` used for ``p_auto``.
+
+    SciPy picks the exact null distribution, a permutation test or the normal
+    approximation from the data (zero and tied differences, and the sample
+    size), with a rule that has changed between versions. Rather than copy the
+    rule, the p-value is recomputed with each explicit method and the one that
+    reproduces it is named.
+
+    Args:
+        x: First sample.
+        y: Second sample, paired with ``x``.
+        alternative: The ``alternative`` of the call that gave ``p_auto``.
+        p_auto: The p-value of that call.
+
+    Returns:
+        str: ``"exact"``, ``"asymptotic"`` (the normal approximation),
+        ``"permutation"`` or ``"unknown"`` when none reproduces ``p_auto``.
+    """
+    from scipy.stats import PermutationMethod, wilcoxon
+
+    for name, method in (
+        ("exact", "exact"),
+        ("asymptotic", "asymptotic"),
+        ("permutation", PermutationMethod()),
+    ):
+        try:
+            with warnings.catch_warnings():
+                warnings.simplefilter("ignore")
+                p = wilcoxon(x, y, alternative=alternative, method=method).pvalue
+        except (ValueError, TypeError):
+            continue
+        if p == p_auto:
+            return name
+    return "unknown"
 
 
 def wilcoxon_signed_rank(focal, baseline) -> dict:
@@ -39,8 +78,10 @@ def wilcoxon_signed_rank(focal, baseline) -> dict:
     Returns:
         dict: ``w_plus`` (sum of positive-difference ranks), ``w_minus``,
         ``w_statistic`` (SciPy's two-sided ``min(W+, W-)``), ``p_two_sided``,
-        ``p_one_sided`` (alternative: focal > baseline), ``rank_biserial``,
-        ``n_pairs``, ``n_better``, ``n_worse`` and ``n_tied``.
+        ``p_one_sided`` (alternative: focal > baseline), ``p_method`` (the
+        method SciPy used for ``p_two_sided``, see
+        :func:`scipy_wilcoxon_method`), ``rank_biserial``, ``n_pairs``,
+        ``n_better``, ``n_worse`` and ``n_tied``.
 
     Raises:
         ValueError: If the inputs differ in length or every difference is zero.
@@ -73,6 +114,9 @@ def wilcoxon_signed_rank(focal, baseline) -> dict:
         "w_statistic": float(two.statistic),
         "p_two_sided": float(two.pvalue),
         "p_one_sided": float(greater.pvalue),
+        "p_method": scipy_wilcoxon_method(
+            focal, baseline, "two-sided", float(two.pvalue)
+        ),
         "rank_biserial": 2 * w_plus / total - 1,
         "n_better": int(np.sum(diff > 0)),
         "n_worse": int(np.sum(diff < 0)),

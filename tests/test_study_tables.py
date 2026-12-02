@@ -211,6 +211,7 @@ def test_save_stats_csvs_writes_focal_and_pairwise_columns(sweep_results, tmp_pa
         "p_value",
         "p_one_sided",
         "p_two_sided",
+        "p_method",
         "r_rb",
         "Stars",
         "n_better",
@@ -226,8 +227,12 @@ def test_save_stats_csvs_writes_focal_and_pairwise_columns(sweep_results, tmp_pa
         "Delta",
         "W_stat",
         "p_value",
+        "p_method",
         "Stars",
     ]
+    # The frame-level tests have tied differences, so SciPy uses the normal
+    # approximation; the column records it for every p-value.
+    assert set(focal_df["p_method"]) <= {"exact", "asymptotic", "permutation"}
 
 
 def test_save_subject_tables_writes_four_participant_tables(sweep_results, tmp_path):
@@ -297,7 +302,7 @@ def test_save_throughput_table_stores_the_preprocessing_measurement_only(
     df = pd.read_csv(tmp_path / f"Stats_Throughput_{TAG}.csv")
     assert "ms_per_edge_image" in df.columns
     # The sweep times the estimator under one worker per core, so it must not
-    # supply the fitting stage of the reported end-to-end rate; that rate is
+    # supply the fitting stage of the reported stage-sum estimate; that rate is
     # derived by run_timing_repeats.py from the single-core repeats.
     for column in ("end_to_end_fps", "ms_fitting", "ms_total", "fitting_method"):
         assert column not in df.columns

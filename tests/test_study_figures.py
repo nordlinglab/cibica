@@ -200,8 +200,8 @@ def test_robustness_report_quotes_both_stages(sweep_results, focal_stats, capsys
     out = capsys.readouterr().out
     assert "Per-subject mean Jaccard" in out
     assert "ms each" in out
-    # The end-to-end rate is derived from the single-core repeats, not here.
-    assert "end-to-end rate: run_timing_repeats.py" in out
+    # The stage-sum estimate is derived from the single-core repeats, not here.
+    assert "stage-sum estimate: run_timing_repeats.py" in out
     # Only HOUGH and QI are quoted inline in the manuscript.
     assert "vs HOUGH" in out and "vs QI" in out
 

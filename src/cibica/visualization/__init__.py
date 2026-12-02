@@ -23,7 +23,7 @@ only what they need:
   (five-method comparison at the reference configurations).
 - :mod:`cibica.visualization.diagnostics` --- supplementary Figs. S3-S5,
   produced only under ``--supplementary``.
-- :mod:`cibica.visualization.two_circle` --- paper Fig. 18 (target lock-on
+- :mod:`cibica.visualization.two_circle` --- paper Fig. 19 (target lock-on
   against the distractor edge share of the two-circle experiment).
 - :mod:`cibica.visualization.per_configuration` --- paper Fig. A1
   (Hodges-Lehmann shift of CIBICA over each baseline in every

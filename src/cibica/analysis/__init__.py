@@ -45,7 +45,7 @@ from cibica.analysis.per_subject_statistics import (
     per_subject_statistics,
     subject_level_contrast,
 )
-from cibica.analysis.preprocessing_throughput import end_to_end_fps
+from cibica.analysis.preprocessing_throughput import end_to_end_fps, stage_sum_fps
 from cibica.analysis.robust_statistics import (
     hodges_lehmann_ci,
     rank_biserial,
@@ -96,6 +96,7 @@ __all__ = [
     "modified_z_scores",
     "summarise_repeats",
     "end_to_end_fps",
+    "stage_sum_fps",
     "jaccard_circles",
     "least_squares_circle",
     "hodges_lehmann_ci",

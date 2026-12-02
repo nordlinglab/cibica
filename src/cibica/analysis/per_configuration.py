@@ -87,6 +87,7 @@ COLUMNS: tuple[str, ...] = (
     "HL_CI_hi",
     "W_plus",
     "p_wilcoxon",
+    "p_wilcoxon_method",
     "r_rb",
     "p_permutation",
     "BCa_lo",
@@ -214,11 +215,14 @@ def contrast_statistics(
         "n_tied": int(np.sum(diff == 0)),
     }
     if np.all(diff == 0):
-        out.update(W_plus=np.nan, p_wilcoxon=np.nan, r_rb=np.nan)
+        out.update(W_plus=np.nan, p_wilcoxon=np.nan, p_wilcoxon_method="", r_rb=np.nan)
     else:
         w = wilcoxon_signed_rank(focal_scores, baseline_scores)
         out.update(
-            W_plus=w["w_plus"], p_wilcoxon=w["p_two_sided"], r_rb=w["rank_biserial"]
+            W_plus=w["w_plus"],
+            p_wilcoxon=w["p_two_sided"],
+            p_wilcoxon_method=w["p_method"],
+            r_rb=w["rank_biserial"],
         )
     hl, lo, hi = hodges_lehmann_ci(
         focal_scores, baseline_scores, n_boot=hl_resamples, seed=seed

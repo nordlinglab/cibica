@@ -6,13 +6,19 @@
 Runs the study scripts in dependency order under one output root:
 
 - ``boundary/``: the method comparison with the internal-boundary extractor
-  (``run_experiment.py --full --supplementary``), the labeling analysis, the
-  per-configuration statistics, the constraint ablation, the edge-extractor
-  sensitivity table and the timing repeats;
+  (``run_experiment.py --full --supplementary``), the consensus bin-width
+  check, the labeling analysis, the per-configuration statistics, the
+  constraint ablation, the edge-extractor sensitivity table and the timing
+  repeats;
 - ``canny/``: the same sweep with Canny (``--full``), which the sensitivity
   table and the Canny consensus ablation need;
 - ``two_circle/``: the second-circular-edge experiment on the public datasets,
-  downloaded first when absent.
+  downloaded first when absent, the figure of four of its regions and the run
+  time of every method per region.
+
+The timing of RHT and RCD under each ``select`` value
+(``run_select_timing.py``, about 7 min) is not a step, so that the total run
+time the article reports covers the same steps.
 
 Each step's console output goes to ``logs/<step>.log`` and its wall-clock time
 is appended to ``Reproduction_Timings_<computer>.csv`` as soon as it ends, so
@@ -54,6 +60,16 @@ def newest_tag(tables: Path) -> Callable[[], str]:
     return tag
 
 
+def newest_sweep_table(tables: Path) -> Callable[[], str]:
+    """Defer naming the sweep's CIBICA Jaccard table until the step starts."""
+    tag = newest_tag(tables)
+
+    def path() -> str:
+        return str(tables / f"Jaccard_CIBICA_{tag()}.csv")
+
+    return path
+
+
 def resolve(arguments: list) -> list[str]:
     """Evaluate the deferred arguments of a step."""
     return [argument() if callable(argument) else argument for argument in arguments]
@@ -75,6 +91,21 @@ def steps(out: Path, replicates: int, seed: int, jobs: int) -> list[tuple]:
             "method comparison, triplet sweep, ablation, figures",
             "run_experiment.py",
             ["--full", "--supplementary", *sweep, "-o", str(boundary)],
+        ),
+        (
+            "bin_width",
+            "consensus bin-width check against the boundary sweep",
+            "run_bin_width.py",
+            [
+                "--replicates",
+                str(replicates),
+                "--seed",
+                str(seed),
+                "--sweep-table",
+                newest_sweep_table(boundary / "tables"),
+                "-o",
+                str(boundary / "tables"),
+            ],
         ),
         (
             "experiment_canny",
@@ -131,6 +162,17 @@ def steps(out: Path, replicates: int, seed: int, jobs: int) -> list[tuple]:
             ["--seed", str(seed), "-j", str(jobs), "-o", str(out / "two_circle")],
         ),
         (
+            "two_circle_cases",
+            "figure of four second-circle regions",
+            "plot_two_circle_cases.py",
+            [
+                "--tables",
+                str(out / "two_circle" / "tables"),
+                "-o",
+                str(out / "two_circle" / "figures" / "TwoCircle_Cases.pdf"),
+            ],
+        ),
+        (
             "constraint_ablation",
             "geometric-constraint ablation",
             "run_constraint_ablation.py",
@@ -141,6 +183,19 @@ def steps(out: Path, replicates: int, seed: int, jobs: int) -> list[tuple]:
                 str(jobs),
                 "-o",
                 str(boundary / "tables" / "Stats_ConstraintAblation.csv"),
+            ],
+        ),
+        (
+            "two_circle_timing",
+            "run time per second-circle region (idle machine)",
+            "run_two_circle_timing.py",
+            [
+                "--tables",
+                str(out / "two_circle" / "tables"),
+                "--seed",
+                str(seed),
+                "-o",
+                str(out / "two_circle" / "tables"),
             ],
         ),
         (

@@ -16,7 +16,10 @@ import numpy as np
 from scipy.stats import wilcoxon
 
 from cibica.analysis.robust_statistics import hodges_lehmann_ci, significance_stars
-from cibica.analysis.wilcoxon_signed_rank import wilcoxon_signed_rank
+from cibica.analysis.wilcoxon_signed_rank import (
+    scipy_wilcoxon_method,
+    wilcoxon_signed_rank,
+)
 from cibica.study_config import BEST_GL, METHODS
 
 
@@ -121,6 +124,7 @@ def compute_focal_stats(results, focal: str = "CIBICA", configs=None) -> list[di
                     p_value=np.nan,
                     p_one_sided=np.nan,
                     p_two_sided=np.nan,
+                    p_method="",
                     r_rb=np.nan,
                     Stars="ns",
                     n_better=0,
@@ -145,6 +149,7 @@ def compute_focal_stats(results, focal: str = "CIBICA", configs=None) -> list[di
                 p_value=w["p_two_sided"],
                 p_one_sided=w["p_one_sided"],
                 p_two_sided=w["p_two_sided"],
+                p_method=w["p_method"],
                 r_rb=round(w["rank_biserial"], 3),
                 Stars=significance_stars(w["p_two_sided"]),
                 n_better=w["n_better"],
@@ -167,6 +172,11 @@ def pairwise_comparisons(results, configs=None) -> list[dict]:
             if np.all(diff == 0)
             else wilcoxon(scores[a], scores[b], alternative="two-sided")
         )
+        method = (
+            ""
+            if np.all(diff == 0)
+            else scipy_wilcoxon_method(scores[a], scores[b], "two-sided", p)
+        )
         rows.append(
             {
                 "Method_A": a,
@@ -176,6 +186,7 @@ def pairwise_comparisons(results, configs=None) -> list[dict]:
                 "Delta": round(scores[a].mean() - scores[b].mean(), 4),
                 "W_stat": stat,
                 "p_value": p,
+                "p_method": method,
                 "Stars": significance_stars(p),
             }
         )

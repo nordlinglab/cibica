@@ -4,7 +4,7 @@
 
 One panel: for every method, the proportion of crops in which the estimate
 fits the target (Jaccard index at least 0.8) per bin of ``q``, the share of
-edge points that lie on the distractor circle (paper Fig. 18). The curve shows
+edge points that lie on the distractor circle (paper Fig. 19). The curve shows
 how much of the edge set may belong to a second circle before each estimator
 stops locking on to the target.
 

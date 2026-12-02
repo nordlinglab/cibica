@@ -5,6 +5,61 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 Archived releases share the all-versions Zenodo DOI [doi:10.5281/zenodo.20790415](https://doi.org/10.5281/zenodo.20790415).
 
+## [3.1.0] - 2026-12-03
+
+This release adds the remaining analyses of the CIBICA article to the
+package, so that one command regenerates every table and figure, and makes the
+consensus bin width and the inlier band arguments. With its defaults the estimator computes exactly what 3.0.0 computes:
+every accuracy and statistics table of the 3.0.0 study run is reproduced
+identically.
+
+### Added
+
+- `bin_width` (default 1 px, the whole-pixel rounding of 3.0.0) on `CIBICA`
+  and `joint_mode_3d`, and `inlier_band` (default 1.5 px) on `CIBICA`, the
+  half-width of the band whose edge points enter the least-squares refinement.
+  `modal_bin` returns the modal bin with its vote count and number of ties,
+  and `refine_circle` is the refinement `CIBICA` applies.
+- The consensus bin-width check, `cibica.experiments.bin_width` and
+  `scripts/run_bin_width.py`: on every region of the reference window the same
+  triplet hypotheses are binned at 0.5, 1 and 2 px and refined with a fixed and
+  a scaled inlier band; with `--sweep-table` the 1 px run is checked against
+  the study sweep.
+- The timing of RHT and RCD under each `select` value,
+  `cibica.experiments.select_timing` and `scripts/run_select_timing.py`, which
+  writes the unrounded rates to `Stats_SelectTiming_<computer>.csv`. It needs
+  an idle machine for about 7 min and is not a step of `reproduce_article.py`.
+- The run time of every method per region of the second-circle experiment,
+  `cibica.experiments.two_circle_timing` and `scripts/run_two_circle_timing.py`,
+  re-cutting each region from its source image.
+- The figure of four second-circle regions with the CIBICA estimate,
+  `cibica.visualization.two_circle_cases` and `scripts/plot_two_circle_cases.py`
+  (`--gallery` draws a stratified gallery instead).
+- `Declined_Cells_<tag>.csv`, written by the frame-configuration sweep: every
+  cell in which a method returned no circle in at least one run, with the
+  number of runs and of declined runs; the Jaccard tables hold only the mean.
+- A column naming the method SciPy used for each Wilcoxon p-value (`p_method`
+  in the focal, pairwise and two-circle tables, `p_wilcoxon_method` in the
+  per-configuration and subject-level tables): `exact`, `asymptotic` (the
+  normal approximation) or `permutation`. SciPy chooses it from the data; the
+  frame-level tests have tied differences and use the normal approximation.
+- `reproduce_article.py` runs the bin-width check, the second-circle figure
+  and the per-region timing.
+
+### Changed
+
+- The rate of preprocessing and fitting together is called a stage-sum
+  estimate, since it adds separately timed stages and is not measured on a
+  complete pipeline: `stage_sum_fps` and `pooled_stage_sum`, with keys
+  `stage_sum_fps` and `stage_sum_fps_fastest`, and the printed summary of
+  `run_timing_repeats.py`.
+
+### Deprecated
+
+- `end_to_end_fps` and `pooled_end_to_end`, aliases of `stage_sum_fps` and
+  `pooled_stage_sum` that also return the former keys; they will be removed
+  in the next major release.
+
 ## [3.0.0] - 2026-10-29
 
 This release breaks compatibility: the RHT and RCD baselines of 1.x-2.x were

@@ -18,6 +18,10 @@ SCRIPTS = (
     ROOT / "scripts" / "run_constraint_ablation.py",
     ROOT / "scripts" / "run_two_circle.py",
     ROOT / "scripts" / "run_per_configuration_stats.py",
+    ROOT / "scripts" / "run_bin_width.py",
+    ROOT / "scripts" / "run_select_timing.py",
+    ROOT / "scripts" / "run_two_circle_timing.py",
+    ROOT / "scripts" / "plot_two_circle_cases.py",
 )
 ESTIMATORS = tuple((ROOT / "src" / "cibica" / "estimators").glob("*.py"))
 FORBIDDEN = (
