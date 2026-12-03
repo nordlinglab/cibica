@@ -36,6 +36,7 @@ def main(
     """Run the check, print the summary and write both outputs."""
     import cibica
     from cibica.experiments.bin_width import (
+        MISMATCH,
         WIDTHS,
         reproduction_check,
         run_bin_width,
@@ -66,6 +67,10 @@ def main(
     (output / "Stats_BinWidth.txt").write_text(text)
     print(f"  Saved: {output / 'Stats_BinWidth_Regions.csv'}")
     print(f"  Saved: {output / 'Stats_BinWidth.txt'}")
+    if MISMATCH in check:
+        raise SystemExit(
+            "bin-width check: the 1 px run does not reproduce the study sweep"
+        )
 
 
 def _latest_sweep_table(directory: Path) -> Path:

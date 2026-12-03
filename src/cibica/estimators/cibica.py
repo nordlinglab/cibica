@@ -187,6 +187,13 @@ def modal_bin(x, y, r, bin_width=BIN_WIDTH):
     Each hypothesis is assigned to the bin whose centre, a multiple of
     ``bin_width`` in each parameter, is nearest. ``bin_width = 1`` is the
     whole-pixel rounding of :func:`joint_mode_3d`.
+    A value exactly halfway between two bin centres goes to the bin with the
+    even index (NumPy's round-half-to-even), so at ``bin_width = 1`` a centre
+    coordinate of 20.5 is counted in bin 20 and one of 21.5 in bin 22. Circles
+    through whole-pixel edge points have such half-integer centres in roughly
+    one hypothesis in eight, so even-indexed bins collect slightly more votes
+    than odd-indexed ones. The rule is that of 3.0.0 and is kept so that the
+    default reproduces its results.
     Ties resolve to the lexicographically smallest ``(r, x, y)`` bin.
 
     Parameters

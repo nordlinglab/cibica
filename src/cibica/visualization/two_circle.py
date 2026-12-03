@@ -160,7 +160,7 @@ def plot_lock_on_vs_q(
 
     os.makedirs(output_dir, exist_ok=True)
     suffix = f"_{date_tag}" if date_tag else ""
-    stem = "Fig18_TwoCircle_LockOnVsQ" + (f"_{dataset}" if dataset else "")
+    stem = "Fig19_TwoCircle_LockOnVsQ" + (f"_{dataset}" if dataset else "")
     paths = []
     for ext in (".png", ".pdf"):
         path = os.path.join(output_dir, f"{stem}{suffix}{ext}")

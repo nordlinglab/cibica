@@ -5,8 +5,14 @@
 :func:`cibica.experiments.two_circle.run_two_circle` records accuracy but no
 run time. This module re-cuts sampled regions from the source images with the
 geometry of the experiment's crop table, extracts the edge points as the
-experiment does, and times every method on them with the experiment's own
-calls, in one process on one thread.
+experiment does, and times every method on them with the experiment's
+parameters, in one process on one thread.
+
+CIBICA is timed through :func:`cibica.estimate.estimate`, as the other methods
+are. The experiment itself calls
+:func:`cibica.estimate.cibica_consensus_variants`, which also computes the
+per-axis-median variant of the consensus ablation with its own refinement;
+timing that call would charge the ablation to CIBICA.
 """
 
 from __future__ import annotations
@@ -19,13 +25,13 @@ import cv2
 import numpy as np
 import pandas as pd
 
-from cibica.estimate import cibica_consensus_variants, estimate
+from cibica.estimate import estimate
 from cibica.experiments.two_circle import (
     CROP_SIDE,
     CropGeometry,
     crop_edge_points,
-    load_datasets,
     resample_crop,
+    source_image_paths,
 )
 from cibica.study_config import RCD_STUDY_PARAMS, RHT_STUDY_PARAMS, RMAX, RMIN
 
@@ -51,8 +57,9 @@ def time_methods(
     if len(edgels) < 4:
         return None
     calls: dict[str, Callable[[], object]] = {
-        "CIBICA": lambda: cibica_consensus_variants(
+        "CIBICA": lambda: estimate(
             edgels,
+            method="cibica",
             n_triplets=n_triplets,
             xmax=CROP_SIDE,
             ymax=CROP_SIDE,
@@ -122,15 +129,13 @@ def time_two_circle_regions(
         warmup: The first regions are timed once untimed before their timing.
 
     Returns:
-        pandas.DataFrame: One row per timed region with its identifiers, the
+        pandas.DataFrame: One row per timed region with the identifiers of
+        its crop-table row (dataset, image, target and target radius), the
         share ``q`` of edge points on the second circle, the number of edge
         points and the milliseconds of every method.
     """
     picked = sample_regions(crops, sample, seed)
-    datasets, _ = load_datasets(data_dir, sorted(picked["dataset"].unique()))
-    paths = {
-        (name, str(im.name)): im.path for name, d in datasets.items() for im in d.images
-    }
+    paths = source_image_paths(data_dir, picked["dataset"].unique())
     images: dict[tuple[str, str], np.ndarray] = {}
     for key in {(str(r.dataset), str(r.image)) for r in picked.itertuples()}:
         images[key] = cv2.imread(str(paths[key]), cv2.IMREAD_GRAYSCALE)
@@ -149,6 +154,7 @@ def time_two_circle_regions(
                 "dataset": row.dataset,
                 "image": row.image,
                 "target_id": row.target_id,
+                "target_radius_px": row.target_radius_px,
                 "two_circle": bool(row.two_circle),
                 "q": row.q,
                 **timed,

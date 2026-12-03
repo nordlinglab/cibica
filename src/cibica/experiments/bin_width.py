@@ -200,6 +200,12 @@ def run_bin_width(
     return pd.DataFrame(rows)
 
 
+#: Largest ``|dJ|`` at which the 1 px run counts as the study's sweep.
+REPRODUCTION_TOL = 1e-9
+#: Status text of a failed reproduction check.
+MISMATCH = "MISMATCH, the results below are not the study's algorithm"
+
+
 def reproduction_check(df: pd.DataFrame, archived_csv: Path) -> str:
     """Largest difference between ``w = 1, fixed`` and an archived sweep table.
 
@@ -210,7 +216,7 @@ def reproduction_check(df: pd.DataFrame, archived_csv: Path) -> str:
 
     Returns:
         str: One line stating the maximum absolute difference and ``OK`` when
-        it is below 1e-9.
+        it is below :data:`REPRODUCTION_TOL`, else :data:`MISMATCH`.
     """
     arch = pd.read_csv(archived_csv, encoding="utf-8-sig").set_index("Filename")
     ref = df[(df.w == BIN_WIDTH) & (df.tau_rule == "fixed")]
@@ -220,11 +226,7 @@ def reproduction_check(df: pd.DataFrame, archived_csv: Path) -> str:
             for row in ref.itertuples()
         ]
     )
-    status = (
-        "OK"
-        if diff.max() < 1e-9
-        else "MISMATCH, the results below are not the study's algorithm"
-    )
+    status = "OK" if diff.max() < REPRODUCTION_TOL else MISMATCH
     return (
         f"Reproduction check, w = 1 px and tau = 1.5 px against "
         f"{archived_csv.name}: max |dJ| = {diff.max():.2e} over {len(diff)} "
@@ -285,7 +287,10 @@ def summarise_bin_width(df: pd.DataFrame) -> str:
         "estimates); <=2 = estimates whose modal bin holds at most two "
         "hypotheses; tied = estimates with more than one modal bin (resolved to "
         "the smallest (r, x, y) as in the package); same mode = estimates whose "
-        "w = 1 modal bin centre lies in the modal bin of w, same replicate; "
+        "modal bin centre at w is within w / 2 of the w = 1 modal bin centre in "
+        "x, y and r, limits included, same replicate (for w > 1 a w = 1 centre "
+        "on the border of two bins counts for either, for w < 1 only the bin "
+        "centred on it counts, so the shares are not comparable across w); "
         f"same circle = estimates whose refined x, y and r are within {SAME_TOL} "
         "px of w = 1, same replicate; |dc| = distance between refined centres "
         "and w = 1 (median over regions of the per-region median, and the "

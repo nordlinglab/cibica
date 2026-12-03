@@ -20,8 +20,8 @@ import pandas as pd
 from cibica.experiments.two_circle import (
     CropGeometry,
     crop_edge_points,
-    load_datasets,
     resample_crop,
+    source_image_paths,
 )
 
 #: Regions of the article's figure, as ``dataset:image:target_id:radius``:
@@ -97,11 +97,7 @@ def stratified_cases(crops: pd.DataFrame) -> pd.DataFrame:
 
 def recut_cases(cases: pd.DataFrame, data_dir: str | Path) -> list[CaseRegion]:
     """Re-cut every region of ``cases`` from its source image."""
-    names = sorted(cases["dataset"].unique())
-    datasets, _ = load_datasets(data_dir, names)
-    paths = {
-        (name, str(im.name)): im.path for name, d in datasets.items() for im in d.images
-    }
+    paths = source_image_paths(data_dir, cases["dataset"].unique())
     out = []
     for _, row in cases.iterrows():
         image = cv2.imread(

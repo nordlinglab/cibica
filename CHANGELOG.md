@@ -54,6 +54,35 @@ identically.
   `stage_sum_fps` and `stage_sum_fps_fastest`, and the printed summary of
   `run_timing_repeats.py`.
 
+### Fixed
+
+- `run_two_circle_timing.py` stopped with `Unknown dataset 'synthetic_noise'`
+  on the crop table `run_two_circle.py` writes, and with it the
+  `two_circle_timing` step of `reproduce_article.py`. Rows of the pure-noise
+  controls are now re-cut from the control images of their dataset
+  (`cibica.experiments.two_circle.source_image_paths`), in the region timing
+  and in `plot_two_circle_cases.py --cases`.
+- The `CIBICA` column of `TwoCircle_RegionTiming.csv` timed
+  `cibica_consensus_variants`, which also computes the per-axis-median variant
+  of the consensus ablation and refines it, and so overstated CIBICA's time per
+  region by about 45%. CIBICA is now timed through `estimate`, as the other
+  methods are.
+- `p_method` named `exact` where SciPy had used the normal approximation,
+  whenever both p-values underflowed to zero (the pooled, calibration and
+  `0.3<=q<0.5` rows of the second-circle ablation). The exact distribution is
+  no longer tried above 50 pairs, where SciPy never uses it; trying it also
+  cost minutes and several gigabytes on the second-circle groups.
+- `run_bin_width.py` exits with an error when the 1 px run does not reproduce
+  the study sweep, so the step is no longer recorded as successful.
+- `TwoCircle_RegionTiming.csv` has the column `target_radius_px`, without which
+  a row could not be matched to its crop: every target is cropped at three
+  radii.
+- The lock-on figure is written as `Fig19_TwoCircle_LockOnVsQ`, its number in
+  the article since `TwoCircle_Cases` became Fig. 18.
+- `modal_bin` documents that a value halfway between two bin centres goes to
+  the even-indexed bin, and the bin-width summary states the limits of its
+  `same mode` count. Neither computation changed.
+
 ### Deprecated
 
 - `end_to_end_fps` and `pooled_end_to_end`, aliases of `stage_sum_fps` and

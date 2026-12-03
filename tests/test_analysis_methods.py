@@ -377,3 +377,35 @@ class TestWilcoxonMethod:
         out = wilcoxon_signed_rank(focal, base)
         again = wilcoxon(focal, base, alternative="two-sided", method=out["p_method"])
         assert again.pvalue == out["p_two_sided"]
+
+
+def test_wilcoxon_method_is_not_exact_above_fifty_pairs(monkeypatch):
+    """Above 50 pairs SciPy uses the normal approximation; exact is not tried."""
+    import scipy.stats
+
+    from cibica.analysis.wilcoxon_signed_rank import wilcoxon_signed_rank
+
+    tried = []
+    real = scipy.stats.wilcoxon
+
+    def spy(x, y=None, **kwargs):
+        tried.append(kwargs.get("method", "auto"))
+        return real(x, y, **kwargs)
+
+    monkeypatch.setattr(scipy.stats, "wilcoxon", spy)
+    rng = np.random.default_rng(0)
+    baseline = rng.random(2000)
+    focal = baseline + 0.2 + 0.01 * rng.random(2000)  # p underflows to 0.0
+    result = wilcoxon_signed_rank(focal, baseline)
+    assert result["p_two_sided"] == 0.0
+    assert result["p_method"] == "asymptotic"
+    assert "exact" not in tried
+
+
+def test_wilcoxon_method_is_exact_for_a_small_sample_without_ties():
+    from cibica.analysis.wilcoxon_signed_rank import wilcoxon_signed_rank
+
+    rng = np.random.default_rng(1)
+    baseline = rng.random(20)
+    result = wilcoxon_signed_rank(baseline + 0.1 * rng.random(20), baseline)
+    assert result["p_method"] == "exact"

@@ -456,7 +456,7 @@ def test_run_two_circle_end_to_end(tmp_path):
         crops, str(tmp_path / "fig"), "test", progress=lambda _m: None
     )
     assert all(Path(p).is_file() for p in paths)
-    assert all("Fig18_TwoCircle_LockOnVsQ" in Path(p).name for p in paths)
+    assert all("Fig19_TwoCircle_LockOnVsQ" in Path(p).name for p in paths)
 
 
 def test_consensus_auc_is_the_probability_a_single_circle_scores_higher():

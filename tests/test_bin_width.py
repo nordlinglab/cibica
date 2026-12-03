@@ -130,3 +130,17 @@ def test_bin_width_check_reproduces_the_archived_run_at_the_default():
         assert row.jaccard_mean == pytest.approx(
             per_method["CIBICA"][0].mean(), abs=1e-12
         )
+
+
+def test_modal_bin_sends_a_boundary_value_to_the_even_bin():
+    """The documented rule: a value halfway between two centres goes to even."""
+    from cibica.estimators import modal_bin
+
+    (x, _y, _r), votes, _ = modal_bin(
+        np.array([20.5, 20.5, 21.5]), np.zeros(3), np.full(3, 10.0)
+    )
+    assert (x, votes) == (20.0, 2)
+    (x, _y, _r), votes, _ = modal_bin(
+        np.array([21.5, 21.5, 20.5]), np.zeros(3), np.full(3, 10.0)
+    )
+    assert (x, votes) == (22.0, 2)

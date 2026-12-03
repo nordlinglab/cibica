@@ -164,3 +164,92 @@ def test_recut_reproduces_the_edge_points_the_experiment_scored():
     crops = pd.read_csv(archive[-1])
     regions = recut_cases(named_cases(crops, ["gh:150:0:9"]), EXTERNAL)
     assert len(regions[0].edge_points) == int(regions[0].row["n_edge_points"])
+
+
+def test_time_methods_times_cibica_alone(monkeypatch):
+    """The CIBICA column is the estimator, not the consensus-ablation call."""
+    import cibica.experiments.two_circle_timing as timing
+
+    seen = []
+    real = timing.estimate
+
+    def spy(data, method="cibica", **kwargs):
+        seen.append(method)
+        return real(data, method=method, **kwargs)
+
+    monkeypatch.setattr(timing, "estimate", spy)
+    crop = np.full((50, 50), 230, np.uint8)
+    yy, xx = np.mgrid[:50, :50]
+    crop[(yy - 25) ** 2 + (xx - 24) ** 2 <= 11**2] = 20
+    timing.time_methods(crop, 500, np.random.default_rng(0))
+    assert seen == ["cibica", "rcd", "rht", "qi", "hough"]
+    assert not hasattr(timing, "cibica_consensus_variants")
+
+
+def _fake_datasets(tmp_path):
+    from cibica.experiments.two_circle import AnnotatedImage, LoadedDataset
+
+    annotated = tmp_path / "im1.png"
+    noise = tmp_path / "noise7.png"
+    return {
+        "synthetic": LoadedDataset(
+            "synthetic", (AnnotatedImage("im1", annotated, ()),), (), (noise,)
+        )
+    }
+
+
+def test_source_image_paths_resolves_noise_controls(monkeypatch, tmp_path):
+    """Rows of ``<dataset>_noise`` map to the dataset's control images."""
+    import cibica.experiments.two_circle as two_circle
+
+    asked = []
+
+    def fake_load(root, names):
+        asked.extend(names)
+        return _fake_datasets(tmp_path), None
+
+    monkeypatch.setattr(two_circle, "load_datasets", fake_load)
+    paths = two_circle.source_image_paths(tmp_path, ["synthetic_noise", "synthetic"])
+    assert asked == ["synthetic"]
+    assert paths[("synthetic", "im1")].name == "im1.png"
+    assert paths[("synthetic_noise", "noise7")].name == "noise7.png"
+
+
+def test_region_timing_keeps_noise_rows_and_the_target_radius(monkeypatch, tmp_path):
+    """Single-circle samples include pure-noise rows; each row names its radius."""
+    import cv2
+
+    import cibica.experiments.two_circle as two_circle
+    from cibica.experiments.two_circle_timing import time_two_circle_regions
+
+    rng = np.random.default_rng(0)
+    image = np.full((120, 120), 230, np.uint8)
+    yy, xx = np.mgrid[:120, :120]
+    image[(yy - 60) ** 2 + (xx - 60) ** 2 <= 22**2] = 20
+    for name in ("im1.png", "noise7.png"):
+        cv2.imwrite(str(tmp_path / name), image)
+    monkeypatch.setattr(
+        two_circle,
+        "load_datasets",
+        lambda root, names: (_fake_datasets(tmp_path), None),
+    )
+    crops = pd.DataFrame(
+        {
+            "dataset": ["synthetic", "synthetic_noise", "synthetic_noise"],
+            "image": ["im1", "noise7", "noise7"],
+            "target_id": [0, 0, 0],
+            "target_radius_px": [11.5, 9.0, 14.0],
+            "two_circle": [True, False, False],
+            "q": [0.3, rng.random(), rng.random()],
+            "crop_x0": [10.0, 10.0, 10.0],
+            "crop_y0": [10.0, 10.0, 10.0],
+            "scale": [0.5, 0.5, 0.5],
+        }
+    )
+    table = time_two_circle_regions(crops, tmp_path, sample=5, warmup=0)
+    assert sorted(table["dataset"]) == [
+        "synthetic",
+        "synthetic_noise",
+        "synthetic_noise",
+    ]
+    assert sorted(table["target_radius_px"]) == [9.0, 11.5, 14.0]

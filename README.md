@@ -346,7 +346,7 @@ Tables go to `results/stats18/tables/` and the Hodges-Lehmann figure `FigA1_HL_P
 `run_two_circle.py` tests how each method behaves when a second circular edge lies in the region of interest, using public circle datasets with a ground-truth circle for every annotated circle.
 Every annotated circle is taken as the target in turn, cropped with a jittered centre, and resampled to the 50 x 50 px of the clinical crops;
 the edge points of the dark-pixel mask are given identically to all five methods.
-It writes the per-crop tables to `results/tables/` and the lock-on figure `Fig18_TwoCircle_LockOnVsQ` to `results/figures/`, plus one per dataset with at least 50 two-circle crops.
+It writes the per-crop tables to `results/tables/` and the lock-on figure `Fig19_TwoCircle_LockOnVsQ` to `results/figures/`, plus one per dataset with at least 50 two-circle crops.
 
 #### Two-circle datasets
 

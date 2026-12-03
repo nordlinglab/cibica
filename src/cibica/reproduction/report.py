@@ -200,7 +200,7 @@ def print_paper_mapping(figures, tables) -> None:
     print("  Run with --edges canny for the Canny columns of Table A2.")
     print("\nWritten by the other study scripts:")
     print("  Table 1, Figs. 7 & 8      run_labeling_analysis.py --compare-passes")
-    print("  Table 8, Fig. 19          run_two_circle.py (Fig18_TwoCircle_LockOnVsQ)")
+    print("  Table 8, Fig. 19          run_two_circle.py (Fig19_TwoCircle_LockOnVsQ)")
     print("  Table A1, Fig. A1         run_per_configuration_stats.py")
     print("  Table A2                  run_window_sensitivity.py (needs both runs)")
     print("  Radius-window check       run_constraint_ablation.py")

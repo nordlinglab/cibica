@@ -1141,7 +1141,7 @@ def run_two_circle(
                 for image_index, path in enumerate(dataset.control_images):
                     tasks.append(
                         TwoCircleTask(
-                            dataset=f"{name}_noise",
+                            dataset=f"{name}{NOISE_SUFFIX}",
                             dataset_index=dataset_index,
                             image_index=image_index,
                             image_name=path.stem,
@@ -1172,6 +1172,45 @@ def run_two_circle(
         columns=["dataset", "image", "target_id", "target_radius_px", "reason"],
     )
     return TwoCircleResult(crops, excluded, tuple(notes), pcb_comparison)
+
+
+#: Suffix of the ``dataset`` name of the pure-noise control rows.
+NOISE_SUFFIX = "_noise"
+
+
+def source_image_paths(
+    external_root: str | Path, names: Iterable[str]
+) -> dict[tuple[str, str], Path]:
+    """Source image of every crop-table row, by ``(dataset, image)``.
+
+    The crop table names the annotated images of a dataset by their stem under
+    the dataset name, and its pure-noise control images under
+    ``<dataset>_noise``; both are resolved here, so a row of either kind can be
+    re-cut from its source.
+
+    Args:
+        external_root: Directory holding the downloaded distributions.
+        names: Values of the crop table's ``dataset`` column.
+
+    Returns:
+        The image path for every ``(dataset, image stem)`` of the named sets.
+
+    Raises:
+        ValueError: For a name that is neither a dataset nor its noise control.
+    """
+    wanted = sorted(set(names))
+    base = sorted({name.removesuffix(NOISE_SUFFIX) for name in wanted})
+    datasets, _ = load_datasets(external_root, base)
+    paths: dict[tuple[str, str], Path] = {}
+    for name in wanted:
+        if name.endswith(NOISE_SUFFIX):
+            dataset = datasets[name.removesuffix(NOISE_SUFFIX)]
+            for path in dataset.control_images:
+                paths[(name, path.stem)] = path
+        else:
+            for image in datasets[name].images:
+                paths[(name, str(image.name))] = image.path
+    return paths
 
 
 # ---------------------------------------------------------------------------
@@ -1677,6 +1716,7 @@ __all__ = [
     "LOCK_ON_THRESHOLD",
     "Q_BINS",
     "Q_BIN_LABELS",
+    "NOISE_SUFFIX",
     "S_BINS",
     "S_BIN_LABELS",
     "VARIANTS",
@@ -1712,5 +1752,6 @@ __all__ = [
     "radius_for_h",
     "resample_crop",
     "run_two_circle",
+    "source_image_paths",
     "summarise_two_circle",
 ]

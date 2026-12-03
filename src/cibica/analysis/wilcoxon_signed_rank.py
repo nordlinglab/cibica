@@ -30,6 +30,10 @@ import warnings
 
 import numpy as np
 
+#: Largest number of pairs for which SciPy's ``method="auto"`` can choose the
+#: exact null distribution; above it the normal approximation is always used.
+_EXACT_MAX_PAIRS = 50
+
 
 def scipy_wilcoxon_method(x, y, alternative: str, p_auto: float) -> str:
     """Name the method SciPy's ``wilcoxon(method="auto")`` used for ``p_auto``.
@@ -39,6 +43,13 @@ def scipy_wilcoxon_method(x, y, alternative: str, p_auto: float) -> str:
     size), with a rule that has changed between versions. Rather than copy the
     rule, the p-value is recomputed with each explicit method and the one that
     reproduces it is named.
+
+    One part of the rule is applied directly: above 50 pairs SciPy never uses
+    the exact distribution, so it is not tried there. Trying it would cost
+    cubic time and quadratic memory in the sample size (minutes and gigabytes
+    for the thousands of regions of the second-circle experiment), and where
+    both p-values underflow to zero it would be named in place of the normal
+    approximation that was used.
 
     Args:
         x: First sample.
@@ -52,11 +63,13 @@ def scipy_wilcoxon_method(x, y, alternative: str, p_auto: float) -> str:
     """
     from scipy.stats import PermutationMethod, wilcoxon
 
-    for name, method in (
-        ("exact", "exact"),
+    candidates: tuple[tuple[str, object], ...] = (
         ("asymptotic", "asymptotic"),
         ("permutation", PermutationMethod()),
-    ):
+    )
+    if np.size(x) <= _EXACT_MAX_PAIRS:
+        candidates = (("exact", "exact"), *candidates)
+    for name, method in candidates:
         try:
             with warnings.catch_warnings():
                 warnings.simplefilter("ignore")
