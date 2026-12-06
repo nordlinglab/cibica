@@ -261,3 +261,65 @@ def test_qualitative_scoring_uses_the_requested_edge_extractor(monkeypatch, edge
     qualitative.score_cibica_vs_hough(DATA, edges=edges)
     qualitative.score_cibica_vs_qi(DATA, edges=edges)
     assert captured and {task.edges for task in captured} == {edges}
+
+
+def test_ablation_rank_biserial_is_positive_when_the_full_method_wins(monkeypatch):
+    """Table 7's r_rb follows the direction of the effect, ties excluded.
+
+    The full method scores higher on 8 frames and equal on 2: every untied
+    pair favours it, so r_rb is +1, not the -1 that min(W+, W-) would give.
+    """
+    from cibica.experiments import ablation
+
+    ground_truth = pd.DataFrame(
+        [{"Filename": f"f{i}", "X": 1.0, "Y": 1.0, "R": 1.0} for i in range(10)]
+    )
+    monkeypatch.setattr(ablation.pd, "read_csv", lambda _path: ground_truth)
+
+    def fake_map(_function, tasks, **_kwargs):
+        rows = []
+        for task in tasks:
+            i = task.frame_index
+            full = 0.9 + 0.001 * i
+            other = full if i < 2 else 0.8 - 0.002 * i
+            rows.append(
+                (i, {"full": full, "no_refinement": other, "no_consensus": other})
+            )
+        return rows
+
+    monkeypatch.setattr(ablation, "map_tasks", fake_map)
+    result = ablation.run_ablation_study(DATA, n_triplets=3, seed=1)
+    for row in result.rows[1:]:
+        assert row["r_rb"] == pytest.approx(1.0), row["Variant"]
+
+
+def test_ablation_writes_a_row_for_a_variant_identical_on_every_frame(monkeypatch):
+    """The signed-rank test is undefined without an untied frame; no crash."""
+    from cibica.experiments import ablation
+
+    ground_truth = pd.DataFrame(
+        [{"Filename": f"f{i}", "X": 1.0, "Y": 1.0, "R": 1.0} for i in range(4)]
+    )
+    monkeypatch.setattr(ablation.pd, "read_csv", lambda _path: ground_truth)
+
+    def fake_map(_function, tasks, **_kwargs):
+        return [
+            (
+                t.frame_index,
+                {
+                    "full": 0.9 + 0.01 * t.frame_index,
+                    "no_refinement": 0.9 + 0.01 * t.frame_index,
+                    "no_consensus": 0.8,
+                },
+            )
+            for t in tasks
+        ]
+
+    monkeypatch.setattr(ablation, "map_tasks", fake_map)
+    rows = ablation.run_ablation_study(DATA, n_triplets=3, seed=1).rows
+    same = rows[1]
+    assert same["HL"] == 0.0
+    for key in ("W_stat", "p_value", "r_rb"):
+        assert np.isnan(same[key]), key
+    assert same["Stars"] == "ns"
+    assert rows[2]["r_rb"] == pytest.approx(1.0)

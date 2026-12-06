@@ -5,13 +5,14 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 Archived releases share the all-versions Zenodo DOI [doi:10.5281/zenodo.20790415](https://doi.org/10.5281/zenodo.20790415).
 
-## [3.1.0] - 2026-12-03
+## [3.1.0] - 2026-12-04
 
 This release adds the remaining analyses of the CIBICA article to the
 package, so that one command regenerates every table and figure, and makes the
-consensus bin width and the inlier band arguments. With its defaults the estimator computes exactly what 3.0.0 computes:
-every accuracy and statistics table of the 3.0.0 study run is reproduced
-identically.
+consensus bin width and the inlier band arguments. With its defaults the
+estimator computes exactly what 3.0.0 computes: every accuracy and statistics
+table of the 3.0.0 study run is reproduced identically, apart from the
+rank-biserial correlations corrected below.
 
 ### Added
 
@@ -45,6 +46,14 @@ identically.
   frame-level tests have tied differences and use the normal approximation.
 - `reproduce_article.py` runs the bin-width check, the second-circle figure
   and the per-region timing.
+- `n_jobs` on `summarise_two_circle`, `paired_contrast` and
+  `hodges_lehmann_ci_large`: worker processes compute the bootstrap of
+  samples of at least 1,000 pairs, and `run_two_circle.py` passes its `-j`.
+  The resamples are drawn in one process in the same order, so the intervals
+  are identical for any worker count.
+- `grayscale` on `cibica.io.load_image`. The bin-width check, the region
+  timing and the cases figure read through it, so a missing source image
+  raises `FileNotFoundError` with its path.
 
 ### Changed
 
@@ -53,9 +62,23 @@ identically.
   complete pipeline: `stage_sum_fps` and `pooled_stage_sum`, with keys
   `stage_sum_fps` and `stage_sum_fps_fastest`, and the printed summary of
   `run_timing_repeats.py`.
+- The lock-on figure of the second-circle experiment is written as
+  `Fig19_TwoCircle_LockOnVsQ` (was `Fig18_...`), its number in the article.
+- The report of the Canny sweep (`run_experiment.py --edges canny`) prints
+  where its output went and refers to the boundary run for the paper mapping,
+  the FPS note and the command list instead of repeating them.
 
 ### Fixed
 
+- The rank-biserial correlation of `wilcoxon_signed_rank` is taken over the
+  untied pairs, which SciPy ranks, instead of over all pairs; with tied pairs
+  it was pulled towards -1 and could have the wrong sign. `w_minus` is
+  corrected the same way. This changes `r_rb` in the rows of
+  `TwoCircle_ablation` that have tied pairs; the tables of the clinical frames
+  have none and are unchanged.
+- The `r_rb` column of `Table7_Ablation` is taken from `W+` instead of
+  SciPy's two-sided `min(W+, W-)`, so it is positive when the full method
+  scores higher; it was negative whatever the direction of the effect.
 - `run_two_circle_timing.py` stopped with `Unknown dataset 'synthetic_noise'`
   on the crop table `run_two_circle.py` writes, and with it the
   `two_circle_timing` step of `reproduce_article.py`. Rows of the pure-noise
@@ -77,8 +100,6 @@ identically.
 - `TwoCircle_RegionTiming.csv` has the column `target_radius_px`, without which
   a row could not be matched to its crop: every target is cropped at three
   radii.
-- The lock-on figure is written as `Fig19_TwoCircle_LockOnVsQ`, its number in
-  the article since `TwoCircle_Cases` became Fig. 18.
 - `modal_bin` documents that a value halfway between two bin centres goes to
   the even-indexed bin, and the bin-width summary states the limits of its
   `same mode` count. Neither computation changed.

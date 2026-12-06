@@ -332,6 +332,23 @@ def test_hodges_lehmann_ci_large_equals_the_study_helper_for_the_same_seed():
     assert actual == pytest.approx(expected, abs=1e-9)
 
 
+def test_hodges_lehmann_rows_equals_the_estimate_of_each_resample():
+    rng = np.random.default_rng(5)
+    samples = rng.normal(0.02, 0.05, (7, 30))
+    expected = [tc.hodges_lehmann(row) for row in samples]
+    assert tc._hodges_lehmann_rows(samples).tolist() == expected
+
+
+def test_hodges_lehmann_ci_large_is_identical_for_any_worker_count():
+    rng = np.random.default_rng(6)
+    first = rng.uniform(0.6, 1.0, 1200)
+    second = first - rng.normal(0.01, 0.05, 1200)
+    # 120 resamples make three chunks, the last one partial.
+    serial = tc.hodges_lehmann_ci_large(first, second, n_boot=120, seed=3)
+    parallel = tc.hodges_lehmann_ci_large(first, second, n_boot=120, seed=3, n_jobs=2)
+    assert parallel == serial
+
+
 def test_paired_contrast_reports_the_table7_layout_and_degenerate_inputs():
     rng = np.random.default_rng(8)
     full = rng.uniform(0.7, 1.0, 50)

@@ -21,7 +21,6 @@ import time
 from collections.abc import Callable
 from pathlib import Path
 
-import cv2
 import numpy as np
 import pandas as pd
 
@@ -33,6 +32,7 @@ from cibica.experiments.two_circle import (
     resample_crop,
     source_image_paths,
 )
+from cibica.io import load_image
 from cibica.study_config import RCD_STUDY_PARAMS, RHT_STUDY_PARAMS, RMAX, RMIN
 
 #: Methods timed, in column order.
@@ -138,7 +138,7 @@ def time_two_circle_regions(
     paths = source_image_paths(data_dir, picked["dataset"].unique())
     images: dict[tuple[str, str], np.ndarray] = {}
     for key in {(str(r.dataset), str(r.image)) for r in picked.itertuples()}:
-        images[key] = cv2.imread(str(paths[key]), cv2.IMREAD_GRAYSCALE)
+        images[key] = load_image(paths[key], grayscale=True)
 
     rng = np.random.default_rng(seed)
     records = []

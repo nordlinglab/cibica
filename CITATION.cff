@@ -28,7 +28,7 @@ authors:
     affiliation: "Department of Mechanical Engineering, National Cheng Kung University, Tainan, Taiwan"
     email: torbjorn.nordling@nordlinglab.org
 version: "3.1.0"
-date-released: "2026-12-03"
+date-released: "2026-12-04"
 license: Apache-2.0
 repository-code: "https://github.com/nordlinglab/cibica"
 doi: "10.5281/zenodo.20790415"

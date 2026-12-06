@@ -207,7 +207,7 @@ uv venv --python 3.12.11                                         # creates the e
 uv pip install -e . -r requirements.lock                         # cibica + exact pinned dependencies
 uv run python scripts/download_two_circle_data.py                # public two-circle datasets (once, ~230 MB)
 uv run python scripts/run_experiment.py --full --supplementary --replicates 100 --seed 42 -o results/reproduction/boundary  # Tables 3-7, Figs. 11-17 (~2 min)
-uv run python scripts/run_bin_width.py --sweep-dir results/reproduction/boundary/tables -o results/reproduction/boundary/tables  # bin-width check of the consensus (~4 min)
+uv run python scripts/run_bin_width.py --sweep-dir results/reproduction/boundary/tables -o results/reproduction/boundary/tables  # bin-width check of the consensus (~40 s)
 uv run python scripts/run_experiment.py --full --replicates 100 --seed 42 --edges canny -o results/reproduction/canny      # Canny columns of Table A2, Canny ablation (~2 min)
 uv run python scripts/run_labeling_analysis.py --compare-passes -o results/reproduction/boundary  # Table 1, Figs. 7 & 8 (~1 s)
 uv run python scripts/run_per_configuration_stats.py --results results/reproduction/boundary/tables -o results/reproduction/boundary/stats18  # Table A1, Fig. A1 (~10 s)

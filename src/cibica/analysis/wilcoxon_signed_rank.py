@@ -35,14 +35,35 @@ import numpy as np
 _EXACT_MAX_PAIRS = 50
 
 
+def _likely_scipy_method(x, y) -> str:
+    """The method SciPy 1.18's ``method="auto"`` chooses for these samples.
+
+    More than 50 pairs: the normal approximation. Otherwise the exact test
+    when no difference is zero and no two absolute differences are equal, a
+    permutation test up to 13 pairs, and the normal approximation above.
+    """
+    # Subtract in the inputs' own dtype, as SciPy does: float32 differences
+    # can tie or vanish where their float64 values would not.
+    d = np.asarray(x) - np.asarray(y)
+    if d.size > _EXACT_MAX_PAIRS:
+        return "asymptotic"
+    nonzero = np.abs(d[d != 0])
+    if nonzero.size == d.size and np.unique(nonzero).size == nonzero.size:
+        return "exact"
+    return "permutation" if d.size <= 13 else "asymptotic"
+
+
 def scipy_wilcoxon_method(x, y, alternative: str, p_auto: float) -> str:
     """Name the method SciPy's ``wilcoxon(method="auto")`` used for ``p_auto``.
 
     SciPy picks the exact null distribution, a permutation test or the normal
     approximation from the data (zero and tied differences, and the sample
-    size), with a rule that has changed between versions. Rather than copy the
-    rule, the p-value is recomputed with each explicit method and the one that
-    reproduces it is named.
+    size), with a rule that has changed between versions. Rather than rely on
+    the rule, the p-value is recomputed with each explicit method and the one
+    that reproduces it is named. Two methods can give the same p-value, for
+    example p = 1, so the method SciPy 1.18's rule picks is tried first (see
+    :func:`_likely_scipy_method`). This also spares the exact and permutation
+    tests, which take about a second each on thousands of pairs.
 
     One part of the rule is applied directly: above 50 pairs SciPy never uses
     the exact distribution, so it is not tried there. Trying it would cost
@@ -63,20 +84,22 @@ def scipy_wilcoxon_method(x, y, alternative: str, p_auto: float) -> str:
     """
     from scipy.stats import PermutationMethod, wilcoxon
 
-    candidates: tuple[tuple[str, object], ...] = (
-        ("asymptotic", "asymptotic"),
-        ("permutation", PermutationMethod()),
-    )
-    if np.size(x) <= _EXACT_MAX_PAIRS:
-        candidates = (("exact", "exact"), *candidates)
-    for name, method in candidates:
+    methods: dict[str, object] = {
+        "asymptotic": "asymptotic",
+        "exact": "exact",
+        "permutation": PermutationMethod(),
+    }
+    if np.size(x) > _EXACT_MAX_PAIRS:
+        del methods["exact"]
+    first = _likely_scipy_method(x, y)
+    for name in (first, *(m for m in methods if m != first)):
         try:
             with warnings.catch_warnings():
                 warnings.simplefilter("ignore")
-                p = wilcoxon(x, y, alternative=alternative, method=method).pvalue
+                p = wilcoxon(x, y, alternative=alternative, method=methods[name])
         except (ValueError, TypeError):
             continue
-        if p == p_auto:
+        if p.pvalue == p_auto:
             return name
     return "unknown"
 
@@ -100,10 +123,11 @@ def wilcoxon_signed_rank(focal, baseline) -> dict:
         ValueError: If the inputs differ in length or every difference is zero.
 
     Notes:
-        ``w_minus`` is derived from the rank total of all pairs. SciPy's default
-        ``zero_method="wilcox"`` discards zero differences before ranking, so
-        with tied pairs present ``w_minus`` is an upper bound rather than the
-        exact complement. ``n_tied`` reports how many such pairs exist.
+        SciPy's default ``zero_method="wilcox"`` discards zero differences
+        before ranking, so ``w_minus`` and the rank-biserial correlation are
+        taken over the rank total of the untied pairs, ``m(m + 1)/2`` with
+        ``m = n_better + n_worse``. ``n_tied`` reports how many pairs were
+        discarded.
     """
     from scipy.stats import wilcoxon
 
@@ -116,10 +140,11 @@ def wilcoxon_signed_rank(focal, baseline) -> dict:
         raise ValueError("all paired differences are zero; the test is undefined")
 
     n = int(diff.size)
+    untied = int(np.count_nonzero(diff))
     two = wilcoxon(focal, baseline, alternative="two-sided")
     greater = wilcoxon(focal, baseline, alternative="greater")
     w_plus = float(greater.statistic)
-    total = n * (n + 1) / 2
+    total = untied * (untied + 1) / 2
     return {
         "n_pairs": n,
         "w_plus": w_plus,

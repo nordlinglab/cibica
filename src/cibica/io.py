@@ -25,21 +25,22 @@ POINTS_SUFFIXES = {".csv", ".txt", ".npy"}
 OVERLAY_VECTOR_SUFFIXES = {".pdf", ".svg"}
 
 
-def load_image(path: str | Path) -> np.ndarray:
+def load_image(path: str | Path, *, grayscale: bool = False) -> np.ndarray:
     """Load a raster image as a BGR array via OpenCV.
 
     Args:
         path: Path to an image file.
+        grayscale: Read a single ``(H, W)`` channel instead.
 
     Returns:
-        The image as an ``(H, W, 3)`` BGR array.
+        The image as an ``(H, W, 3)`` BGR array, or ``(H, W)`` if ``grayscale``.
 
     Raises:
         FileNotFoundError: If the image cannot be read.
     """
     import cv2
 
-    img = cv2.imread(str(path))
+    img = cv2.imread(str(path), cv2.IMREAD_GRAYSCALE if grayscale else cv2.IMREAD_COLOR)
     if img is None:
         raise FileNotFoundError(f"Could not read image: {path}")
     return img

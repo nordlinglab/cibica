@@ -106,7 +106,7 @@ def main(
     run_seconds = time.perf_counter() - started
     print(f"Computed {len(result.crops)} crops in {run_seconds / 60:.1f} min")
 
-    tables = summarise_two_circle(result, n_boot=n_boot)
+    tables = summarise_two_circle(result, n_boot=n_boot, n_jobs=n_jobs)
     tag = output_tag(seed)
     table_dir = output / "tables"
     table_dir.mkdir(parents=True, exist_ok=True)

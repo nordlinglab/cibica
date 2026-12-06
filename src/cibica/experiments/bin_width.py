@@ -27,13 +27,13 @@ from __future__ import annotations
 from collections.abc import Sequence
 from pathlib import Path
 
-import cv2
 import numpy as np
 import pandas as pd
 from scipy.stats import rankdata, wilcoxon
 
 from cibica.analysis.circle_geometry import jaccard_circles
 from cibica.estimate import cibica_hypotheses, modal_bin, refine_circle
+from cibica.io import load_image
 from cibica.parallel import task_rng
 from cibica.preprocessing import get_preprocessing_configs, preprocess_green_level
 from cibica.study_config import BEST_GL, METHOD_ID, RMAX, RMIN
@@ -141,7 +141,7 @@ def run_bin_width(
     for image_index, rec in truth_table.iterrows():
         if max_frames is not None and int(image_index) >= max_frames:
             break
-        image = cv2.imread(str(data / "black_sphere_ROI" / f"{rec['Filename']}.png"))
+        image = load_image(data / "black_sphere_ROI" / f"{rec['Filename']}.png")
         height, width = image.shape[:2]
         for gl in BEST_GL:
             config_index = cfg_index[gl]

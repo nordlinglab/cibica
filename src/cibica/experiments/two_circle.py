@@ -1261,6 +1261,18 @@ def hodges_lehmann(differences: np.ndarray) -> float:
     return 0.5 * (kth(total // 2) + kth(total // 2 + 1))
 
 
+#: Samples smaller than this are resampled in this process, where starting the
+#: worker processes would take longer than the bootstrap itself.
+PARALLEL_MIN_PAIRS = 1000
+#: Resamples handed to a worker at a time.
+BOOTSTRAP_CHUNK = 50
+
+
+def _hodges_lehmann_rows(samples: np.ndarray) -> np.ndarray:
+    """:func:`hodges_lehmann` of each row of ``samples``."""
+    return np.array([hodges_lehmann(row) for row in samples])
+
+
 def hodges_lehmann_ci_large(
     first: np.ndarray,
     second: np.ndarray,
@@ -1268,21 +1280,53 @@ def hodges_lehmann_ci_large(
     n_boot: int = 2000,
     ci_level: float = 0.95,
     seed: int = 42,
+    n_jobs: int = 1,
 ) -> tuple[float, float, float]:
     """Paired Hodges-Lehmann estimate with a percentile bootstrap interval.
 
     Same estimator and resampling scheme as
     :func:`cibica.analysis.robust_statistics.hodges_lehmann_ci`, with the
-    scalable :func:`hodges_lehmann` inside the bootstrap loop.
+    scalable :func:`hodges_lehmann` inside the bootstrap loop. The resamples
+    are always drawn in this process, in the same order from the same
+    generator, so the interval is identical for any ``n_jobs``; only their
+    estimates are computed by the workers, and only for samples of at least
+    :data:`PARALLEL_MIN_PAIRS` pairs.
+
+    Args:
+        first: Scores of the first method.
+        second: Scores of the second method, paired with ``first``.
+        n_boot: Bootstrap resamples.
+        ci_level: Coverage of the percentile interval.
+        seed: Seed of the resampling generator.
+        n_jobs: Worker processes (0 = one per performance core, 1 = serial).
+
+    Returns:
+        tuple[float, float, float]: The estimate and the interval's bounds.
     """
     differences = np.asarray(first, float) - np.asarray(second, float)
     estimate_hl = hodges_lehmann(differences)
     rng = np.random.default_rng(seed)
     sample_size = len(differences)
-    bootstrap = np.empty(n_boot)
-    for index in range(n_boot):
-        sample = rng.choice(differences, size=sample_size, replace=True)
-        bootstrap[index] = hodges_lehmann(sample)
+    if n_jobs == 1 or sample_size < PARALLEL_MIN_PAIRS:
+        bootstrap = np.empty(n_boot)
+        for index in range(n_boot):
+            sample = rng.choice(differences, size=sample_size, replace=True)
+            bootstrap[index] = hodges_lehmann(sample)
+    else:
+        chunks = []
+        for start in range(0, n_boot, BOOTSTRAP_CHUNK):
+            rows = min(BOOTSTRAP_CHUNK, n_boot - start)
+            chunks.append(
+                np.stack(
+                    [
+                        rng.choice(differences, size=sample_size, replace=True)
+                        for _ in range(rows)
+                    ]
+                )
+            )
+        bootstrap = np.concatenate(
+            map_tasks(_hodges_lehmann_rows, chunks, n_jobs=n_jobs, chunksize=1)
+        )
     alpha = 1.0 - ci_level
     return (
         estimate_hl,
@@ -1292,7 +1336,7 @@ def hodges_lehmann_ci_large(
 
 
 def paired_contrast(
-    full: np.ndarray, other: np.ndarray, *, n_boot: int = 2000
+    full: np.ndarray, other: np.ndarray, *, n_boot: int = 2000, n_jobs: int = 1
 ) -> dict[str, float | int | str]:
     """Paired comparison of two score vectors in the layout of paper Table 7."""
     full = np.asarray(full, float)
@@ -1318,7 +1362,9 @@ def paired_contrast(
     }
     if n < 2 or np.all(full == other):
         return row
-    estimate_hl, lower, upper = hodges_lehmann_ci_large(full, other, n_boot=n_boot)
+    estimate_hl, lower, upper = hodges_lehmann_ci_large(
+        full, other, n_boot=n_boot, n_jobs=n_jobs
+    )
     # W+ and the rank-biserial correlation come from the package helper, which
     # derives both from the one-sided fit: SciPy's two-sided statistic is
     # min(W+, W-) and would invert the sign of r_rb whenever `full` wins.
@@ -1444,9 +1490,12 @@ def consensus_auc(single_scores, two_scores) -> float:
 
 
 def summarise_two_circle(
-    result: TwoCircleResult, *, n_boot: int = 2000
+    result: TwoCircleResult, *, n_boot: int = 2000, n_jobs: int = 1
 ) -> dict[str, pd.DataFrame]:
     """Build the summary tables of the experiment from the per-crop rows.
+
+    ``n_jobs`` worker processes (0 = one per performance core) compute the
+    bootstrap of the large paired contrasts; the tables do not depend on it.
 
     Returns a dictionary of tables: ``counts`` (two-circle and single-circle
     crops per dataset and radius), ``class_by_q`` and ``class_by_s``
@@ -1559,6 +1608,7 @@ def summarise_two_circle(
             frame["CIBICA_jaccard_target"].to_numpy(),
             frame["CIBICA_NOMODE_jaccard_target"].to_numpy(),
             n_boot=n_boot,
+            n_jobs=n_jobs,
         )
         ablation_rows.append({"group": group_name, "subset": subset_name, **contrast})
     tables["ablation"] = pd.DataFrame(ablation_rows)

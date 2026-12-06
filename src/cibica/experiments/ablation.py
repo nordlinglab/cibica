@@ -11,14 +11,13 @@ from pathlib import Path
 import cv2
 import numpy as np
 import pandas as pd
-from scipy.stats import wilcoxon
 
 from cibica.analysis.circle_geometry import jaccard_circles
 from cibica.analysis.robust_statistics import (
     hodges_lehmann_ci,
-    rank_biserial,
     significance_stars,
 )
+from cibica.analysis.wilcoxon_signed_rank import wilcoxon_signed_rank
 from cibica.estimate import _estimate_cibica_no_consensus, estimate
 from cibica.parallel import map_tasks, task_rng
 from cibica.preprocessing import get_preprocessing_configs, preprocess_green_level
@@ -235,7 +234,15 @@ def run_ablation_study(
     for variant in ("no_refinement", "no_consensus"):
         other = scores[variant]
         estimate_hl, lower, upper = hodges_lehmann_ci(full, other)
-        statistic, p_value = wilcoxon(full, other, alternative="two-sided")
+        # W_stat is SciPy's two-sided min(W+, W-); r_rb is taken from W+ over
+        # the untied frames, so it is positive when the full method wins. With
+        # no untied frame the test is undefined and its columns are NaN.
+        if np.any(full != other):
+            test = wilcoxon_signed_rank(full, other)
+        else:
+            keys = ("w_statistic", "p_two_sided", "rank_biserial")
+            test = dict.fromkeys(keys, np.nan)
+        p_value = test["p_two_sided"]
         rows.append(
             {
                 "Variant": VARIANT_LABELS[variant],
@@ -245,12 +252,9 @@ def run_ablation_study(
                 "HL": round(estimate_hl, 4),
                 "CI_lo": round(lower, 4),
                 "CI_hi": round(upper, 4),
-                "W_stat": round(float(statistic), 1),
+                "W_stat": round(test["w_statistic"], 1),
                 "p_value": float(p_value),
-                "r_rb": round(
-                    rank_biserial(float(statistic), len(full)),
-                    3,
-                ),
+                "r_rb": round(test["rank_biserial"], 3),
                 "Stars": significance_stars(float(p_value)),
             }
         )

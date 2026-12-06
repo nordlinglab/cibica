@@ -13,7 +13,6 @@ from __future__ import annotations
 from dataclasses import dataclass
 from pathlib import Path
 
-import cv2
 import numpy as np
 import pandas as pd
 
@@ -23,6 +22,7 @@ from cibica.experiments.two_circle import (
     resample_crop,
     source_image_paths,
 )
+from cibica.io import load_image
 
 #: Regions of the article's figure, as ``dataset:image:target_id:radius``:
 #: (a) a ring target of the calibration patterns, (b) overlapping disks of the
@@ -100,8 +100,8 @@ def recut_cases(cases: pd.DataFrame, data_dir: str | Path) -> list[CaseRegion]:
     paths = source_image_paths(data_dir, cases["dataset"].unique())
     out = []
     for _, row in cases.iterrows():
-        image = cv2.imread(
-            str(paths[(str(row["dataset"]), str(row["image"]))]), cv2.IMREAD_GRAYSCALE
+        image = load_image(
+            paths[(str(row["dataset"]), str(row["image"]))], grayscale=True
         )
         crop = resample_crop(
             image,

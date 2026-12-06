@@ -256,6 +256,17 @@ def test_paper_mapping_lists_every_numbered_artefact(capsys):
         assert item in out, item
 
 
+def test_paper_mapping_of_the_canny_run_refers_to_the_boundary_run(capsys):
+    """The Canny sweep repeats none of the mapping, notes or command list."""
+    report.print_paper_mapping("figs", "tabs", edges="canny")
+    out = capsys.readouterr().out
+    assert "Tables saved to:  tabs/" in out
+    assert "Table A2" in out
+    assert "with --full, Table7_Ablation the Canny ablation" in out
+    for repeated in ("Paper mapping (", "FPS note:", "reproduce every table"):
+        assert repeated not in out, repeated
+
+
 def test_paper_mapping_names_the_configuration_each_figure_uses(capsys):
     report.print_paper_mapping("figs", "tabs")
     out = capsys.readouterr().out

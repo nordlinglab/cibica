@@ -113,6 +113,22 @@ class TestWilcoxonSignedRank:
         assert wilcoxon_signed_rank(baseline + 0.1, baseline)["rank_biserial"] > 0
         assert wilcoxon_signed_rank(baseline - 0.1, baseline)["rank_biserial"] < 0
 
+    def test_rank_biserial_ignores_tied_pairs(self):
+        """Zero differences are dropped before ranking, as SciPy's W+ does."""
+        baseline = np.arange(13.0)
+        focal = baseline + np.r_[np.zeros(10), 1.0, 2.0, 3.0]
+        out = wilcoxon_signed_rank(focal, baseline)
+        assert out["w_plus"] == pytest.approx(6.0)
+        assert out["w_minus"] == pytest.approx(0.0)
+        assert out["rank_biserial"] == pytest.approx(1.0)
+
+    def test_rank_biserial_sign_with_many_ties(self):
+        """More better than worse pairs gives a positive correlation."""
+        baseline = np.arange(23.0)
+        focal = baseline + np.r_[np.zeros(20), 0.3, 0.2, -0.1]
+        out = wilcoxon_signed_rank(focal, baseline)
+        assert out["rank_biserial"] == pytest.approx(2 * 5 / 6 - 1)
+
     def test_counts_ties(self):
         focal = np.array([1.0, 2.0, 3.0, 4.0])
         baseline = np.array([0.0, 2.0, 1.0, 3.0])
@@ -360,6 +376,33 @@ class TestWilcoxonMethod:
         out = wilcoxon_signed_rank(focal, base)
         assert out["p_method"] == "exact"
 
+    def test_an_exact_p_value_the_approximation_also_gives_is_named_exact(self):
+        """Both methods give p = 1 here; SciPy used the exact distribution."""
+        focal = np.array([1.0, 2, -3, -4, -5, -6, 7, 8])
+        out = wilcoxon_signed_rank(focal, np.zeros(8))
+        assert out["p_two_sided"] == 1.0
+        assert out["p_method"] == "exact"
+
+    @pytest.mark.parametrize(
+        "differences",
+        [
+            # Tied absolute differences, n = 20.
+            [1, 1, -1, -1, 2, 2, -2, -2, 3, -3, 4, -4, 5, -5, 6, -6, 7, -7, 8, -8],
+            # Zero differences, n = 18.
+            [0, 0, 1, -2, -3, 4, 5, -6, -7, 8, 9, -10, -11, 12, 13, -14, -15, 16],
+        ],
+    )
+    def test_ties_or_zeros_above_13_pairs_name_the_approximation(self, differences):
+        """SciPy cannot use the exact test here, though it also gives p = 1."""
+        d = np.array(differences, float)
+        out = wilcoxon_signed_rank(d, np.zeros_like(d))
+        assert out["p_two_sided"] == 1.0
+        assert out["p_method"] == "asymptotic"
+
+    def test_ties_up_to_13_pairs_name_the_permutation_test(self):
+        d = np.array([1.0, 1, -1, -1, 2, -2, 3, -3])
+        assert wilcoxon_signed_rank(d, np.zeros(8))["p_method"] == "permutation"
+
     def test_tied_differences_at_n_144_use_the_normal_approximation(self):
         rng = np.random.default_rng(1)
         base = rng.uniform(0.8, 0.9, 144)
@@ -377,6 +420,19 @@ class TestWilcoxonMethod:
         out = wilcoxon_signed_rank(focal, base)
         again = wilcoxon(focal, base, alternative="two-sided", method=out["p_method"])
         assert again.pvalue == out["p_two_sided"]
+
+
+def test_the_p_value_names_the_method_when_the_first_guess_is_wrong(monkeypatch):
+    import importlib
+
+    module = importlib.import_module("cibica.analysis.wilcoxon_signed_rank")
+
+    rng = np.random.default_rng(0)
+    base = rng.uniform(0.8, 0.9, 18)
+    focal = base + rng.permutation(np.arange(1, 19)) * 1e-3
+    monkeypatch.setattr(module, "_likely_scipy_method", lambda _x, _y: "permutation")
+    assert module.wilcoxon_signed_rank(focal, base)["p_method"] == "exact"
+    assert module.scipy_wilcoxon_method(focal, base, "two-sided", -1.0) == "unknown"
 
 
 def test_wilcoxon_method_is_not_exact_above_fifty_pairs(monkeypatch):

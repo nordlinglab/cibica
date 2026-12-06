@@ -17,7 +17,7 @@ image itself and cannot run on a bare point set.
 from __future__ import annotations
 
 import math
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, overload
@@ -232,7 +232,7 @@ def cibica_hypotheses(
         Centre rows, centre columns and radii of the surviving hypotheses.
     """
     triplets = sample_triplets(len(coordinates), n_triplets, rng)
-    return vectorized_XYR(
+    hypotheses: tuple[np.ndarray, np.ndarray, np.ndarray] = vectorized_XYR(
         coordinates[triplets[:, 0]],
         coordinates[triplets[:, 1]],
         coordinates[triplets[:, 2]],
@@ -241,6 +241,7 @@ def cibica_hypotheses(
         rmin=rmin,
         rmax=rmax,
     )
+    return hypotheses
 
 
 def detect_with_select(
@@ -268,6 +269,7 @@ def detect_with_select(
     Raises:
         ValueError: For a method other than ``"rht"`` and ``"rcd"``.
     """
+    fn: Callable[..., Any]
     if method == "rht":
         fn, params = rht, RHT_STUDY_PARAMS
     elif method == "rcd":

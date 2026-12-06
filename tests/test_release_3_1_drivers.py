@@ -166,6 +166,81 @@ def test_recut_reproduces_the_edge_points_the_experiment_scored():
     assert len(regions[0].edge_points) == int(regions[0].row["n_edge_points"])
 
 
+# ---------------------------------------------------------------------------
+# An unreadable source image is reported by name, not as an AttributeError
+# ---------------------------------------------------------------------------
+
+
+def _missing_image_datasets(tmp_path):
+    from types import SimpleNamespace
+
+    image = SimpleNamespace(name="gone.png", path=tmp_path / "gone.png")
+    return {"pcb": SimpleNamespace(images=[image])}, None
+
+
+def _one_crop():
+    return pd.DataFrame(
+        [
+            {
+                "dataset": "pcb",
+                "image": "gone.png",
+                "crop_x0": 0.0,
+                "crop_y0": 0.0,
+                "scale": 1.0,
+                "two_circle": flag,
+            }
+            for flag in (True, False)
+        ]
+    )
+
+
+def test_bin_width_check_names_a_missing_frame(tmp_path):
+    from cibica.experiments.bin_width import run_bin_width
+
+    pd.DataFrame([{"Filename": "gone", "X": 1.0, "Y": 1.0, "R": 1.0}]).to_csv(
+        tmp_path / "Ground_Truth.csv", index=False
+    )
+    with pytest.raises(FileNotFoundError, match="gone"):
+        run_bin_width(tmp_path, widths=(1.0,), replicates=1)
+
+
+def test_region_timing_names_a_missing_image(tmp_path, monkeypatch):
+    from cibica.experiments import two_circle, two_circle_timing
+
+    monkeypatch.setattr(
+        two_circle,
+        "load_datasets",
+        lambda _dir, _names: _missing_image_datasets(tmp_path),
+    )
+    with pytest.raises(FileNotFoundError, match="gone"):
+        two_circle_timing.time_two_circle_regions(_one_crop(), tmp_path, sample=1)
+
+
+def test_cases_figure_names_a_missing_image(tmp_path, monkeypatch):
+    from cibica.experiments import two_circle, two_circle_cases
+
+    monkeypatch.setattr(
+        two_circle,
+        "load_datasets",
+        lambda _dir, _names: _missing_image_datasets(tmp_path),
+    )
+    with pytest.raises(FileNotFoundError, match="gone"):
+        two_circle_cases.recut_cases(_one_crop(), tmp_path)
+
+
+def test_load_image_reads_greyscale_on_request(tmp_path):
+    import cv2
+
+    from cibica.io import load_image
+
+    path = tmp_path / "frame.png"
+    cv2.imwrite(str(path), np.zeros((4, 5, 3), np.uint8))
+    assert load_image(path).shape == (4, 5, 3)
+    assert load_image(path, grayscale=True).shape == (4, 5)
+    with pytest.raises(FileNotFoundError):
+        load_image(tmp_path / "gone.png", grayscale=True)
+
+
 def test_time_methods_times_cibica_alone(monkeypatch):
     """The CIBICA column is the estimator, not the consensus-ablation call."""
     import cibica.experiments.two_circle_timing as timing

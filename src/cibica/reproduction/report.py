@@ -168,10 +168,20 @@ def print_robustness_and_timing(
     print("  (measured serially on idle hardware, before the sweeps ran)")
 
 
-def print_paper_mapping(figures, tables) -> None:
-    """Print where each artefact went and which paper item it backs."""
+def print_paper_mapping(figures, tables, edges: str = "boundary") -> None:
+    """Print where each artefact went and which paper item it backs.
+
+    The Canny sweep (``edges="canny"``) prints only where its output went: its
+    mapping, notes and command list are those of the boundary run.
+    """
     print(f"\nFigures saved to: {figures}/")
     print(f"Tables saved to:  {tables}/")
+    if edges == "canny":
+        print("These tables supply the Canny columns of Table A2, and")
+        print("with --full, Table7_Ablation the Canny ablation. The paper mapping,")
+        print("the FPS note and the command list are in the report of")
+        print("the boundary run, scripts/run_experiment.py without --edges canny.")
+        return
     print("\n" + _RULE)
     print("Paper mapping (this run, scripts/run_experiment.py)")
     print(_RULE)

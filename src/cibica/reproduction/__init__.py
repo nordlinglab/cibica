@@ -308,4 +308,4 @@ def main(
     report.print_robustness_and_timing(
         subject_summaries, focal_stats, throughput, configs=window
     )
-    report.print_paper_mapping(figures, tables)
+    report.print_paper_mapping(figures, tables, edges=edges)
