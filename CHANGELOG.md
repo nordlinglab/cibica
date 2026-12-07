@@ -5,7 +5,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 Archived releases share the all-versions Zenodo DOI [doi:10.5281/zenodo.20790415](https://doi.org/10.5281/zenodo.20790415).
 
-## [3.1.0] - 2026-12-04
+## [3.1.0] - 2026-12-07
 
 This release adds the remaining analyses of the CIBICA article to the
 package, so that one command regenerates every table and figure, and makes the
@@ -73,9 +73,11 @@ rank-biserial correlations corrected below.
 - The rank-biserial correlation of `wilcoxon_signed_rank` is taken over the
   untied pairs, which SciPy ranks, instead of over all pairs; with tied pairs
   it was pulled towards -1 and could have the wrong sign. `w_minus` is
-  corrected the same way. This changes `r_rb` in the rows of
-  `TwoCircle_ablation` that have tied pairs; the tables of the clinical frames
-  have none and are unchanged.
+  corrected the same way. This changes `r_rb` in every row of
+  `TwoCircle_ablation`, all of which have tied pairs, and its size in the
+  "No consensus" row of `Table7_Ablation` where frames are tied (4 of 144 in
+  the Canny sweep, and in seeds 6 and 10); the other statistics tables of the
+  clinical frames have no tied pairs and are unchanged.
 - The `r_rb` column of `Table7_Ablation` is taken from `W+` instead of
   SciPy's two-sided `min(W+, W-)`, so it is positive when the full method
   scores higher; it was negative whatever the direction of the effect.
