@@ -337,8 +337,10 @@ if __name__ == "__main__":
         default=0,
         metavar="N",
         help=(
-            "worker processes of every step but the timing repeats, which run "
-            "on one core (0 = one per performance core) (default: 0)"
+            "worker processes of the two sweeps, the per-configuration "
+            "statistics, the two-circle experiment and the constraint "
+            "ablation; the other steps take no worker count "
+            "(0 = one per performance core) (default: 0)"
         ),
     )
     parser.add_argument(

@@ -304,6 +304,37 @@ def test_consensus_variants_reproduce_cibica_and_the_ablation_variant():
     ) in ("target", "distractor")
 
 
+def test_singular_median_refit_keeps_the_cibica_estimate():
+    # Two pixel rings whose per-axis-median circle has only edge points on
+    # one pixel row within 1.5 px, so its least-squares refit is singular.
+    edgels = np.array(
+        [
+            [24, 38], [25, 15], [25, 16], [25, 18], [25, 19], [25, 20], [25, 38],
+            [25, 39], [26, 29], [27, 29], [27, 40], [27, 41], [28, 11], [28, 23],
+            [28, 28], [29, 23], [29, 28], [30, 10], [30, 27], [31, 10], [31, 24],
+            [31, 27], [32, 10], [32, 24], [33, 24], [33, 28], [33, 41], [34, 23],
+            [34, 28], [35, 23], [35, 29], [36, 12], [36, 30], [37, 37], [39, 18],
+        ],
+        dtype=float,
+    )  # fmt: skip
+    result = tc.cibica_consensus_variants(
+        edgels, n_triplets=200, rng=np.random.default_rng(1075)
+    )
+    expected_mode = CIBICA(
+        edgels,
+        n_triplets=200,
+        xmax=50,
+        ymax=50,
+        rmin=4,
+        rmax=30,
+        rng=np.random.default_rng(1075),
+    )
+    assert result.mode == pytest.approx(expected_mode)
+    assert all(math.isnan(v) for v in result.median)
+    assert result.n_hypotheses > 0
+    assert 0 < result.score <= 1
+
+
 def test_consensus_variants_handle_too_few_points():
     result = tc.cibica_consensus_variants(np.array([[1.0, 2.0], [3.0, 4.0]]))
     assert all(math.isnan(v) for v in result.mode)

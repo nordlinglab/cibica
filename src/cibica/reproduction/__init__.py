@@ -12,7 +12,7 @@ Compares CIBICA against four baselines on real clinical frames
 × 18 preprocessing configs (9 green-level + 9 median-filter).
 
 Methods:
-  CIBICA  — deterministic combinatorial sampling + LS refinement  ← proposed
+  CIBICA  — random combinatorial sampling + LS refinement  ← proposed
   HOUGH   — OpenCV HoughCircles (classical CHT baseline)
   RHT     — Randomized Hough Transform (Xu et al. 1990, Steps 1-9)
   RCD     — Randomized Circle Detection (Chen & Chung 2001, Steps 1-6)

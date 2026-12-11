@@ -398,7 +398,8 @@ def cibica_consensus_variants(
 
     Returns:
         The :class:`ConsensusResult`; both estimates are NaN when fewer than
-        three points or no hypothesis survive the filters.
+        three points or no hypothesis survive the filters, and the ``median``
+        estimate alone is NaN when its refinement is singular.
     """
     if len(coordinates) < 3:
         return ConsensusResult(_NAN, _NAN, 0, 0, 0, 0)
@@ -425,12 +426,17 @@ def cibica_consensus_variants(
     mode_row, mode_col, mode_radius = joint_mode_3d(centre_rows, centre_cols, radii)
     mode = _refine(coordinates, mode_row, mode_col, mode_radius)
 
-    median = _refine(
-        coordinates,
-        float(np.median(centre_rows)),
-        float(np.median(centre_cols)),
-        float(np.median(radii)),
-    )
+    try:
+        median = _refine(
+            coordinates,
+            float(np.median(centre_rows)),
+            float(np.median(centre_cols)),
+            float(np.median(radii)),
+        )
+    except np.linalg.LinAlgError:
+        # Collinear points near the median circle make its refit singular;
+        # only this ablation variant then has no circle.
+        median = _NAN
     return ConsensusResult(
         mode, median, len(triplets), n_hypotheses, mode_count, second_count
     )

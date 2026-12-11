@@ -142,7 +142,7 @@ Both papers detect every circle in the image and continue searching after each d
 `"first"` (default) stops at the first accepted circle, which is the cheapest and depends on which circle the random samples happen to verify first;
 `"strongest"` runs the published search to its stopping rule and returns the detection with the most edge points on it, at the cost of `k_max` (RHT) or `T_f` (RCD) further draws after the last detection;
 and `"all"` (Python only, like `cibica.rht_detect_all` and `cibica.rcd_detect_all`) returns every detection, the papers' own output.
-Counts must be positive, jobs and radii cannot be negative, and each minimum radius must not exceed its maximum.
+Counts must be positive (`--m-min` may be `0`), jobs and radii cannot be negative, and each minimum radius must not exceed its maximum.
 `compare` uses each selected method's defaults and does not accept method-specific tuning options.
 
 ## Usage — Python
@@ -251,7 +251,7 @@ The study-script flags and defaults are:
 | `run_per_configuration_stats.py` | `--results DIR` (`results/tables`), `--tag TAG` (the single run in `DIR`), `--edges {boundary,canny}` (`boundary`; selects the pooled reference window, GL70-GL74 or GL80-GL84), `--seed N` (`42`), `--permutations B` (`1000000`), `--bootstrap B` (`10000`), `-j/--jobs N` (`0`), `-o/--output DIR` (`results/stats18`). |
 | `run_two_circle.py` | `--data DIR` (`data/external`), `--datasets LIST` (`calibration,synthetic,gh,pcb,my`), `--target-radius PX ...` (`9 11.5 14`) or `--h H ...`, `--seed N` (`42`), `--n-triplets N` (`500`), `--d-tol PX` (`2.0`), `--jitter FRAC` (`0.2`), `--edges {boundary,canny}` (`boundary`), `--max-images N` (all), `--control-windows N` (`30`), `--save-crops DIR`, `--n-boot N` (`2000`), `-j/--jobs N` (`0`), `-o/--output DIR` (`results`). |
 | `run_window_sensitivity.py` | `--boundary DIR` and `--canny DIR` (required; the `tables` directories of the two `run_experiment.py` runs), `--boundary-tag TAG` and `--canny-tag TAG` (the single run in each `DIR`), `-o/--output FILE` (`results/tables/Stats_WindowSensitivity.csv`). |
-| `reproduce_article.py` | `-o/--output DIR` (`results/reproduction`), `--replicates N` (`100`), `--seed N` (`42`), `-j/--jobs N` (`0`; not passed to the single-core timing step), `--only STEP ...`, `--keep-going`. |
+| `reproduce_article.py` | `-o/--output DIR` (`results/reproduction`), `--replicates N` (`100`), `--seed N` (`42`), `-j/--jobs N` (`0`; passed only to the two `run_experiment.py` runs, `run_per_configuration_stats.py`, `run_two_circle.py` and `run_constraint_ablation.py`), `--only STEP ...`, `--keep-going`. |
 | `download_two_circle_data.py` | `--data DIR` (`data/external`), `--force`. |
 | `run_labeling_analysis.py` | `--labelling {A,B}` (`B`), `--compare-passes`, `-o/--output DIR` (`results`). |
 | `run_constraint_ablation.py` | `--frames N` (all 144), `--replicates N` (`3`), `--seed N` (`42`), `--edges {boundary,canny}` (`boundary`; selects the reference window, GL70-GL74 or GL80-GL84), `--report-constraints`, `-j/--jobs N` (`0`), `-o/--output FILE` (`results/tables/Stats_ConstraintAblation_<computer>_<seed>.csv`). |

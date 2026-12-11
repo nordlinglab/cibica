@@ -5,6 +5,18 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 Archived releases share the all-versions Zenodo DOI [doi:10.5281/zenodo.20790415](https://doi.org/10.5281/zenodo.20790415).
 
+## [3.1.1] - 2026-12-11
+
+### Fixed
+
+- The two-circle experiment no longer discards the CIBICA estimate and its
+  consensus score when the least-squares refit of the per-axis-median
+  ablation variant is singular, which happens when every edge point within
+  1.5 px of the median circle lies on one pixel row or column.
+  `cibica_consensus_variants` now leaves only the median variant without a
+  circle. At seed 42 this changes the CIBICA result in 18 of the 12,320
+  regions; every other output is unchanged.
+
 ## [3.1.0] - 2026-12-07
 
 This release adds the remaining analyses of the CIBICA article to the
